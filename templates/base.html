@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Blissful Abodes | Cloud Hotel Sanctuary (INR){% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Bootstrap 5 & Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <style>
+    :root {
+      --emerald-950: #0c221d;
+      --emerald-900: #12332b;
+      --emerald-800: #1b483d;
+      --gold-500: #c8a25a;
+      --gold-400: #d9b876;
+      --gold-100: #f7f0e1;
+      --ivory: #faf8f4;
+      --surface: #ffffff;
+      --border: #e7e2d8;
+      --ink-900: #1c2220;
+      --ink-600: #55615c;
+      --ink-400: #87928d;
+      --success-bg: #e7f6ee;
+      --success-fg: #136c43;
+      --warning-bg: #fff5e0;
+      --warning-fg: #945d05;
+      --danger-bg: #fdebec;
+      --danger-fg: #a61d24;
+      --info-bg: #e9f2fb;
+      --info-fg: #1b5998;
+      --radius-lg: 16px;
+      --radius-md: 10px;
+      --shadow-sm: 0 2px 10px rgba(12, 34, 29, 0.06);
+      --shadow-md: 0 12px 30px rgba(12, 34, 29, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: var(--ivory);
+      color: var(--ink-900);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+    }
+
+    h1, h2, h3, .brand-serif {
+      font-family: 'Playfair Display', Georgia, serif;
+      letter-spacing: -0.01em;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Navigation Bar (Bootstrap-safe overrides) */
+    .ba-navbar {
+      background: rgba(12, 34, 29, 0.97);
+      backdrop-filter: blur(10px);
+      color: #ffffff;
+      position: sticky;
+      top: 0;
+      z-index: 1030;
+      border-bottom: 1px solid rgba(200, 162, 90, 0.25);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 72px;
+      gap: 16px;
+      position: relative;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.32rem;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .brand:hover {
+      color: #ffffff;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--gold-500), #9b7733);
+      display: grid;
+      place-items: center;
+      color: var(--emerald-950);
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+
+    .nav-links a {
+      color: rgba(255, 255, 255, 0.86);
+      transition: color 0.2s;
+      white-space: nowrap;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--gold-400);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cloud-pill {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--gold-400);
+      white-space: nowrap;
+    }
+
+    .inr-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(200, 162, 90, 0.18);
+      border: 1px solid rgba(200, 162, 90, 0.45);
+      color: #f6e0b3;
+      white-space: nowrap;
+    }
+
+    .nav-toggle {
+      display: none;
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+      font-family: inherit;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-gold {
+      background: var(--gold-500);
+      color: var(--emerald-950);
+      border-color: var(--gold-500);
+    }
+
+    .btn-gold:hover {
+      background: var(--gold-400);
+      color: var(--emerald-950);
+      border-color: var(--gold-400);
+    }
+
+    .btn-emerald {
+      background: var(--emerald-900);
+      color: #ffffff;
+      border-color: var(--emerald-900);
+    }
+
+    .btn-emerald:hover {
+      background: var(--emerald-800);
+      color: #ffffff;
+      border-color: var(--emerald-800);
+    }
+
+    .btn-outline {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--ink-900);
+    }
+
+    .btn-outline:hover {
+      background: var(--gold-100);
+      border-color: var(--gold-500);
+      color: var(--ink-900);
+    }
+
+    .btn-outline-light {
+      background: transparent;
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+    }
+
+    .btn-outline-light:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+      border-color: transparent;
+    }
+
+    .btn-danger-soft:hover {
+      background: #fbd7d9;
+      color: var(--danger-fg);
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+    }
+
+    /* Cards & Surfaces */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .card-body {
+      padding: 22px;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-available, .badge-confirmed, .badge-active, .badge-success {
+      background: var(--success-bg) !important;
+      color: var(--success-fg) !important;
+    }
+
+    .badge-occupied, .badge-checked_in, .badge-info {
+      background: var(--info-bg) !important;
+      color: var(--info-fg) !important;
+    }
+
+    .badge-cleaning, .badge-warning, .badge-checked_out {
+      background: var(--warning-bg) !important;
+      color: var(--warning-fg) !important;
+    }
+
+    .badge-maintenance, .badge-cancelled, .badge-danger {
+      background: var(--danger-bg) !important;
+      color: var(--danger-fg) !important;
+    }
+
+    /* Forms (preserve Bootstrap checkbox/radio/range compatibility) */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ink-600);
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 0.94rem;
+      color: var(--ink-900);
+      background: #ffffff;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--emerald-800);
+      box-shadow: 0 0 0 3px rgba(27, 72, 61, 0.12);
+    }
+
+    /* Flash Alerts */
+    .flash-stack {
+      margin-top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .alert {
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      border: 1px solid transparent;
+      margin-bottom: 0;
+    }
+
+    .alert-success { background: var(--success-bg); color: var(--success-fg); border-color: #bfe7d1; }
+    .alert-warning { background: var(--warning-bg); color: var(--warning-fg); border-color: #f3dfb0; }
+    .alert-danger  { background: var(--danger-bg);  color: var(--danger-fg);  border-color: #f5c6c9; }
+    .alert-info    { background: var(--info-bg);    color: var(--info-fg);    border-color: #c2dcf5; }
+
+    .alert-close {
+      background: transparent;
+      border: none;
+      font-size: 1.15rem;
+      cursor: pointer;
+      color: inherit;
+      line-height: 1;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-600);
+      background: #f6f3ec;
+    }
+
+    /* Room & Hotel Media */
+    .room-media {
+      position: relative;
+      height: 210px;
+      background: linear-gradient(135deg, var(--emerald-900), #265c4e);
+      overflow: hidden;
+    }
+
+    .room-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .room-media-tag {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+    }
+
+    .room-price-tag {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      background: rgba(12, 34, 29, 0.9);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    main {
+      flex: 1;
+    }
+
+    footer {
+      background: var(--emerald-950);
+      color: rgba(255, 255, 255, 0.76);
+      padding: 36px 0;
+      margin-top: 64px;
+      border-top: 1px solid rgba(200, 162, 90, 0.25);
+    }
+
+    .footer-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 980px) {
+      .nav-toggle {
+        display: inline-flex;
+      }
+      .nav-menu {
+        display: none;
+        position: absolute;
+        top: 72px;
+        left: 0;
+        right: 0;
+        background: var(--emerald-950);
+        padding: 18px 20px;
+        border-bottom: 1px solid rgba(200, 162, 90, 0.25);
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      .nav-menu.open {
+        display: flex;
+      }
+      .nav-links, .nav-actions {
+        flex-direction: column;
+        align-items: flex-start;
+        width: 100%;
+      }
+    }
+
+    @media (min-width: 981px) {
+      .nav-menu {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex: 1;
+        margin-left: 24px;
+      }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="ba-navbar">
+    <div class="container nav-inner">
+      <a href="{{ url_for('index') }}" class="brand">
+        <span class="brand-mark">BA</span>
+        <span class="brand-serif">Blissful Abodes</span>
+      </a>
+
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle Menu">&#9776;</button>
+
+      <div class="nav-menu" id="navMenu">
+        <nav class="nav-links">
+          <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Home</a>
+          <a href="{{ url_for('nearby_hotels') }}" class="{% if request.endpoint == 'nearby_hotels' %}active{% endif %}">
+            <i class="bi bi-geo-alt-fill text-warning me-1"></i>Nearby Hotels
+          </a>
+          <a href="{{ url_for('compare_hotels') }}" class="{% if request.endpoint == 'compare_hotels' %}active{% endif %}">Compare Prices</a>
+          <a href="{{ url_for('rooms') }}" class="{% if request.endpoint == 'rooms' %}active{% endif %}">Rooms &amp; Suites</a>
+          {% if current_user %}
+            <a href="{{ url_for('guest_dashboard') }}" class="{% if request.endpoint == 'guest_dashboard' %}active{% endif %}">My Bookings</a>
+            {% if current_user.role in ('staff', 'admin') %}
+              <a href="{{ url_for('staff_dashboard') }}" class="{% if request.endpoint == 'staff_dashboard' %}active{% endif %}">Staff</a>
+            {% endif %}
+            {% if current_user.role == 'admin' %}
+              <a href="{{ url_for('admin_dashboard') }}" class="{% if request.endpoint == 'admin_dashboard' %}active{% endif %}">Admin</a>
+            {% endif %}
+          {% endif %}
+        </nav>
+
+        <div class="nav-actions">
+          <span class="inr-pill" title="All tariffs & invoices in Indian Rupees">₹ INR</span>
+          <span class="cloud-pill" title="{{ storage_note }}">
+            {% if storage_mode == 'dynamodb' %}
+              AWS DynamoDB &bull; {{ aws_region }}
+            {% else %}
+              Local Demo Mode
+            {% endif %}
+          </span>
+
+          {% if current_user %}
+            <span style="font-size:0.82rem; color:rgba(255,255,255,0.82);">
+              {{ current_user.full_name }} ({{ current_user.role|capitalize }})
+            </span>
+            <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">Sign Out</a>
+          {% else %}
+            <a href="{{ url_for('login') }}" class="btn btn-outline-light btn-sm">Sign In</a>
+            <a href="{{ url_for('register') }}" class="btn btn-gold btn-sm">Join Now</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">
+                <span>{{ message }}</span>
+                <button class="alert-close" onclick="this.parentElement.remove()" aria-label="Dismiss">&times;</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+    </div>
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <strong class="brand-serif" style="color:#ffffff; font-size:1.1rem;">Blissful Abodes</strong>
+        <p class="mb-0" style="margin-top:4px;">Smart Hotel Discovery &amp; Cloud Reservations &bull; Default Currency: <strong>Indian Rupees (₹ INR)</strong></p>
+      </div>
+      <div>
+        <span>Storage Engine: <strong>{{ storage_mode|upper }}</strong></span> &bull;
+        <span>Region: <strong>{{ aws_region }}</strong></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    const navToggle = document.getElementById('navToggle');
+    const navMenu = document.getElementById('navMenu');
+    if (navToggle && navMenu) {
+      navToggle.addEventListener('click', () => {
+        navMenu.classList.toggle('open');
+      });
+    }
+
+    function handleImgError(img) {
+      img.style.display = 'none';
+    }
+
+    function formatINR(amount, decimals = 0) {
+      if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
+        return 'Price unavailable';
+      }
+      const num = Number(amount);
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      }).format(num);
+    }
+
+    function formatINRExact(amount) {
+      if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
+        return 'Price unavailable';
+      }
+      const num = Number(amount);
+      const isWhole = Math.abs(num - Math.round(num)) < 0.005;
+      return formatINR(num, isWhole ? 0 : 2);
+    }
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

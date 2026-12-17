@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block title %}Compare Hotels in INR | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+<style>
+  .compare-table th:first-child,
+  .compare-table td:first-child {
+    min-width: 190px;
+    font-weight: 700;
+    color: var(--ink-600);
+    background: #f9f6ef;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+  }
+
+  .compare-hotel-col {
+    min-width: 230px;
+    vertical-align: top;
+  }
+
+  .winner-chip {
+    background: var(--gold-100);
+    color: var(--emerald-950);
+    border: 1px solid var(--gold-500);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    display: inline-block;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <h1 class="mb-1" style="color:var(--emerald-950);">Hotel Price &amp; Facility Comparison (₹ INR)</h1>
+      <p class="text-muted mb-0">
+        Side-by-side comparison of nightly tariffs, discounts, additional charges, applicable GST, and final payable amounts.
+      </p>
+    </div>
+    <a href="{{ url_for('nearby_hotels') }}" class="btn btn-outline btn-sm">&larr; Back to Nearby Finder</a>
+  </div>
+
+  <!-- Stay Dates & Property Selector -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <form method="get" action="{{ url_for('compare_hotels') }}" class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small fw-bold">Check-In</label>
+          <input type="date" name="check_in" class="form-control" min="{{ today_iso }}" value="{{ check_in }}" />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-bold">Check-Out</label>
+          <input type="date" name="check_out" class="form-control" min="{{ today_iso }}" value="{{ check_out }}" />
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-bold">Guests</label>
+          <select name="guests" class="form-select">
+            {% for g in [1,2,3,4,5,6] %}
+              <option value="{{ g }}" {% if guests == g %}selected{% endif %}>{{ g }} Guest{{ 's' if g > 1 else '' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+          <input type="hidden" name="ids" value="{{ hotels|map(attribute='hotel_id')|join(',') }}" />
+          <button type="submit" class="btn btn-emerald flex-grow-1">Recalculate ₹ Breakdown</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if summary.comparable_count > 0 %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="card p-3">
+          <div class="small text-uppercase fw-bold text-muted">Lowest Comparable Rate</div>
+          <div class="fs-4 fw-bold text-success">{{ summary.lowest_nightly|inr }} / night</div>
+          <div class="small text-muted">{{ summary.lowest_hotel.name }} (Total: {{ summary.lowest_hotel.total_price|inr_exact }})</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card p-3">
+          <div class="small text-uppercase fw-bold text-muted">Highest Comparable Rate</div>
+          <div class="fs-4 fw-bold text-dark">{{ summary.highest_nightly|inr }} / night</div>
+          <div class="small text-muted">{{ summary.highest_hotel.name }} (Total: {{ summary.highest_hotel.total_price|inr_exact }})</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card p-3">
+          <div class="small text-uppercase fw-bold text-muted">Best Active Discount</div>
+          {% if summary.best_discount_hotel %}
+            <div class="fs-5 fw-bold text-primary">-{{ summary.best_discount_hotel.discount_amount|inr_exact }}</div>
+            <div class="small text-muted">{{ summary.best_discount_hotel.name }} &bull; {{ summary.best_discount_hotel.discount_label }}</div>
+          {% else %}
+            <div class="fs-5 fw-bold text-muted">Standard Rates</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if hotels %}
+    <div class="card">
+      <div class="table-wrap">
+        <table class="table compare-table mb-0">
+          <thead>
+            <tr>
+              <th>Comparison Parameter</th>
+              {% for h in hotels %}
+                <th class="compare-hotel-col bg-white text-dark text-none" style="text-transform:none; letter-spacing:normal;">
+                  <div class="d-flex flex-column gap-1">
+                    {% if summary.lowest_hotel and summary.lowest_hotel.hotel_id == h.hotel_id %}
+                      <span class="winner-chip align-self-start">Lowest INR Price</span>
+                    {% endif %}
+                    <div class="fs-6 fw-bold" style="color:var(--emerald-950);">{{ h.name }}</div>
+                    <div class="small text-muted fw-normal">{{ h.area or h.city or h.address }}</div>
+                    <span class="badge {{ 'badge-success' if h.is_blissful_abodes else 'badge-info' }} align-self-start">
+                      {{ 'Bookable on Blissful Abodes' if h.is_blissful_abodes else h.source_label }}
+                    </span>
+                  </div>
+                </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Lowest Price / Night</td>
+              {% for h in hotels %}
+                <td><strong>{{ h.price_per_night|inr if h.price_per_night else 'Not disclosed by external source' }}</strong></td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Highest Price / Night</td>
+              {% for h in hotels %}
+                <td>{{ h.highest_price_per_night|inr if h.highest_price_per_night else '—' }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Stay Subtotal ({{ hotels[0].nights if hotels[0].nights else 1 }} night(s))</td>
+              {% for h in hotels %}
+                <td>{{ h.subtotal|inr_exact if h.subtotal is not none else '—' }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Discounts &amp; Special Offers</td>
+              {% for h in hotels %}
+                <td>
+                  {% if h.discount_amount %}
+                    <span class="text-success fw-bold">-{{ h.discount_amount|inr_exact }}</span>
+                    <div class="small text-muted">{{ h.discount_label }}</div>
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Additional Charges</td>
+              {% for h in hotels %}
+                <td>
+                  {% if h.additional_charges is not none and h.additional_charges > 0 %}
+                    +{{ h.additional_charges|inr_exact }}
+                    <div class="small text-muted">{{ h.additional_charges_detail }}</div>
+                  {% elif h.additional_charges == 0 %}
+                    ₹0 (None)
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Applicable Taxes (GST)</td>
+              {% for h in hotels %}
+                <td>
+                  {% if h.gst_amount is not none %}
+                    +{{ h.gst_amount|inr_exact }} ({{ h.gst_rate }}% GST)
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr style="background:#faf7f0;">
+              <td>Total Payable Amount (INR)</td>
+              {% for h in hotels %}
+                <td>
+                  {% if h.total_price is not none %}
+                    <span class="fs-5 fw-bold" style="color:var(--emerald-950);">{{ h.total_price|inr_exact }}</span>
+                  {% else %}
+                    <span class="text-muted small">External tariff unavailable</span>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Customer Rating</td>
+              {% for h in hotels %}
+                <td>
+                  {% if h.star_rating %}
+                    <strong>{{ h.star_rating }} / 5 ★</strong> ({{ h.review_count }} reviews)
+                  {% else %}
+                    No rating available
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Room Types</td>
+              {% for h in hotels %}
+                <td>{{ h.available_room_types|join(', ') if h.available_room_types else 'Contact property' }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Check-In / Check-Out</td>
+              {% for h in hotels %}
+                <td><small>In: {{ h.check_in_time }}<br/>Out: {{ h.check_out_time }}</small></td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>AC / Non-AC</td>
+              {% for h in hotels %}
+                <td>{{ h.ac_type or 'Unknown' }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Free Wi-Fi</td>
+              {% for h in hotels %}
+                <td>{{ '✓ Yes' if h.free_wifi else ('✕ No' if h.free_wifi is sameas false else 'Unknown') }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Free Breakfast</td>
+              {% for h in hotels %}
+                <td>{{ '✓ Yes' if h.free_breakfast else ('✕ No' if h.free_breakfast is sameas false else 'Unknown') }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Swimming Pool</td>
+              {% for h in hotels %}
+                <td>{{ '✓ Yes' if h.swimming_pool else ('✕ No' if h.swimming_pool is sameas false else 'Unknown') }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Parking</td>
+              {% for h in hotels %}
+                <td>{{ '✓ Yes' if h.parking else ('✕ No' if h.parking is sameas false else 'Unknown') }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Restaurant</td>
+              {% for h in hotels %}
+                <td>{{ '✓ Yes' if h.restaurant else ('✕ No' if h.restaurant is sameas false else 'Unknown') }}</td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Price Last Updated</td>
+              {% for h in hotels %}
+                <td><small class="text-muted">{{ h.price_updated_display }}</small></td>
+              {% endfor %}
+            </tr>
+            <tr>
+              <td>Action</td>
+              {% for h in hotels %}
+                <td>
+                  {% if h.is_blissful_abodes and h.primary_room_id %}
+                    <div class="d-flex flex-column gap-2">
+                      <a href="{{ url_for('book_room', room_id=h.primary_room_id, check_in=check_in, check_out=check_out, guests=guests) }}" class="btn btn-gold btn-sm">
+                        Book Directly
+                      </a>
+                      <a href="{{ url_for('hotel_detail', hotel_id=h.hotel_id, check_in=check_in, check_out=check_out, guests=guests) }}" class="btn btn-outline btn-sm">
+                        View Hotel
+                      </a>
+                    </div>
+                  {% else %}
+                    <a href="{{ url_for('external_hotel_detail', id=h.hotel_id) }}" class="btn btn-outline btn-sm">External Details</a>
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="card p-5 text-center">
+      <h3>No hotels selected for comparison</h3>
+      <p class="text-muted">Use the Nearby Hotel Finder to select up to 4 properties to compare.</p>
+      <a href="{{ url_for('nearby_hotels') }}" class="btn btn-gold">Open Nearby Hotel Finder</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

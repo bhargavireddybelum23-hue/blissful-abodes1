@@ -1,0 +1,1187 @@
+{% extends "base.html" %}
+{% block title %}Nearby Hotel Finder & INR Price Comparison | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+{% if not google_maps_api_key %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+{% endif %}
+<style>
+  .finder-hero {
+    background: linear-gradient(125deg, rgba(12, 34, 29, 0.98) 0%, rgba(27, 72, 61, 0.93) 100%);
+    color: #ffffff;
+    padding: 34px 0 56px;
+  }
+
+  .search-dock-card {
+    margin-top: -36px;
+    border-radius: 18px;
+    box-shadow: var(--shadow-md);
+    border: 1px solid var(--border);
+    background: #ffffff;
+    padding: 20px;
+    position: relative;
+    z-index: 20;
+  }
+
+  .quick-city-chip {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(200, 162, 90, 0.4);
+    color: #f8ead0;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .quick-city-chip:hover {
+    background: var(--gold-500);
+    color: var(--emerald-950);
+  }
+
+  .summary-strip {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .summary-stat-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-400);
+    font-weight: 700;
+  }
+
+  .summary-stat-val {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--emerald-950);
+  }
+
+  .rec-pill {
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--ink-600);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+
+  .rec-pill.active, .rec-pill:hover {
+    background: var(--emerald-900);
+    color: #ffffff;
+    border-color: var(--emerald-900);
+  }
+
+  .rec-mini-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: #fcfaf6;
+    height: 100%;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+
+  .rec-mini-card:hover {
+    border-color: var(--gold-500);
+    transform: translateY(-2px);
+  }
+
+  #hotelMap {
+    width: 100%;
+    height: 410px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: #e9efe9;
+    z-index: 1;
+  }
+
+  .map-price-marker {
+    background: #0c221d;
+    color: #ffffff;
+    border: 2px solid #c8a25a;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+  }
+
+  .map-price-marker.external {
+    background: #24476e;
+    border-color: #ffffff;
+  }
+
+  .hotel-result-card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow 0.2s, border-color 0.2s;
+  }
+
+  .hotel-result-card:hover {
+    box-shadow: var(--shadow-md);
+    border-color: var(--gold-500);
+  }
+
+  .hotel-result-card.highlighted {
+    border: 2px solid var(--gold-500);
+    box-shadow: 0 0 0 4px rgba(200, 162, 90, 0.2);
+  }
+
+  .hotel-photo-col {
+    min-height: 250px;
+    background: linear-gradient(135deg, #12332b, #235347);
+    position: relative;
+  }
+
+  .hotel-photo-col img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .external-photo-fallback {
+    width: 100%;
+    height: 100%;
+    min-height: 250px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.85);
+    padding: 20px;
+    text-align: center;
+  }
+
+  .source-badge-ba {
+    background: #0c221d;
+    color: #f6e0b3;
+    border: 1px solid #c8a25a;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .source-badge-ext {
+    background: #e9f2fb;
+    color: #1b5998;
+    border: 1px solid #bdd7f2;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .facility-chip {
+    background: #f5f1e8;
+    color: var(--ink-600);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .price-box {
+    background: #faf7f0;
+    border: 1px solid #e7decb;
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .compare-dock {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    z-index: 1040;
+    background: var(--emerald-950);
+    color: #ffffff;
+    border: 1px solid var(--gold-500);
+    border-radius: 14px;
+    padding: 12px 18px;
+    box-shadow: 0 14px 35px rgba(12, 34, 29, 0.35);
+    display: none;
+    align-items: center;
+    gap: 14px;
+    max-width: calc(100vw - 36px);
+  }
+
+  .compare-dock.visible {
+    display: flex;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="finder-hero">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+      <div>
+        <span class="badge mb-2" style="background:rgba(200,162,90,0.2); color:#f6e0b3; border:1px solid rgba(200,162,90,0.4);">
+          <i class="bi bi-compass"></i> Real-Time Nearby Discovery &bull; ₹ INR Pricing
+        </span>
+        <h1 class="mb-2" style="font-size:clamp(1.8rem,3.4vw,2.6rem);">
+          Nearby Hotel Finder &amp; Price Comparison
+        </h1>
+        <p class="mb-0" style="color:rgba(255,255,255,0.82); max-width:720px;">
+          Search any city, area, landmark, or PIN code. Compare Blissful Abodes bookable rooms in
+          <strong>Indian Rupees (₹)</strong> alongside live nearby properties on an interactive map.
+        </p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="quick-city-chip" onclick="quickSearchCity('Indiranagar, Bengaluru')">Bengaluru &bull; 560038</button>
+        <button type="button" class="quick-city-chip" onclick="quickSearchCity('Colaba, Mumbai')">Mumbai &bull; 400001</button>
+        <button type="button" class="quick-city-chip" onclick="quickSearchCity('Connaught Place, New Delhi')">New Delhi &bull; 110001</button>
+        <button type="button" class="quick-city-chip" onclick="quickSearchCity('Candolim, Goa')">Goa &bull; 403515</button>
+        <button type="button" class="quick-city-chip" onclick="quickSearchCity('Bani Park, Jaipur')">Jaipur &bull; 302016</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <!-- Location Search Dock -->
+  <div class="search-dock-card mb-4">
+    <form id="finderSearchForm" class="row g-2 align-items-end">
+      <div class="col-lg-4 col-md-6">
+        <label for="locationInput" class="form-label small fw-bold text-muted mb-1">
+          City, Locality, Landmark or PIN Code
+        </label>
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+          <input type="text" id="locationInput" class="form-control border-start-0"
+                 value="{{ initial_query }}"
+                 placeholder="e.g. Indiranagar Bengaluru, Gateway of India, 400001" />
+        </div>
+      </div>
+
+      <div class="col-lg-2 col-md-3 col-6">
+        <label for="radiusSelect" class="form-label small fw-bold text-muted mb-1">Search Radius</label>
+        <select id="radiusSelect" class="form-select">
+          <option value="2" {% if initial_radius == 2 %}selected{% endif %}>Within 2 km</option>
+          <option value="5" {% if initial_radius == 5 %}selected{% endif %}>Within 5 km</option>
+          <option value="10" {% if initial_radius == 10 %}selected{% endif %}>Within 10 km</option>
+          <option value="20" {% if initial_radius == 20 %}selected{% endif %}>Within 20 km</option>
+        </select>
+      </div>
+
+      <div class="col-lg-2 col-md-3 col-6">
+        <label for="checkInInput" class="form-label small fw-bold text-muted mb-1">Check-In</label>
+        <input type="date" id="checkInInput" class="form-control" min="{{ today_iso }}" value="{{ default_in }}" />
+      </div>
+
+      <div class="col-lg-2 col-md-4 col-6">
+        <label for="checkOutInput" class="form-label small fw-bold text-muted mb-1">Check-Out</label>
+        <input type="date" id="checkOutInput" class="form-control" min="{{ today_iso }}" value="{{ default_out }}" />
+      </div>
+
+      <div class="col-lg-2 col-md-4 col-6">
+        <label for="guestsInput" class="form-label small fw-bold text-muted mb-1">Guests</label>
+        <select id="guestsInput" class="form-select">
+          {% for g in [1,2,3,4,5,6] %}
+            <option value="{{ g }}" {% if initial_guests == g %}selected{% endif %}>{{ g }} Guest{{ 's' if g > 1 else '' }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 d-flex flex-wrap gap-2 justify-content-between align-items-center mt-2 pt-2 border-top">
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="gpsBtn" class="btn btn-outline btn-sm" onclick="useCurrentLocation()">
+            <i class="bi bi-crosshair"></i> Use My Current Location
+          </button>
+          <span id="gpsStatus" class="small text-muted align-self-center"></span>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#filtersOffcanvas">
+            <i class="bi bi-sliders"></i> Filters
+          </button>
+          <button type="submit" id="searchSubmitBtn" class="btn btn-emerald">
+            <i class="bi bi-search"></i> Search Nearby Hotels
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Resolved Location + Price Comparison Summary Strip -->
+  <div class="summary-strip mb-4" id="summaryStrip">
+    <div class="row g-3 align-items-center">
+      <div class="col-lg-4">
+        <div class="summary-stat-label">Searched Location</div>
+        <div class="fw-bold text-dark small" id="resolvedAddressText">Resolving location...</div>
+        <div class="small text-muted" id="lastUpdatedText">Fetching live data...</div>
+      </div>
+      <div class="col-lg-2 col-6">
+        <div class="summary-stat-label">Hotels Found</div>
+        <div class="summary-stat-val" id="statTotalCount">—</div>
+        <div class="small text-muted" id="statSourceSplit">—</div>
+      </div>
+      <div class="col-lg-2 col-6">
+        <div class="summary-stat-label">Lowest INR / Night</div>
+        <div class="summary-stat-val text-success" id="statLowestNight">—</div>
+        <div class="small text-muted" id="statLowestName">Comparable stays</div>
+      </div>
+      <div class="col-lg-2 col-6">
+        <div class="summary-stat-label">Highest INR / Night</div>
+        <div class="summary-stat-val" id="statHighestNight">—</div>
+        <div class="small text-muted" id="statHighestName">Luxury tier</div>
+      </div>
+      <div class="col-lg-2 col-6">
+        <div class="summary-stat-label">Best Offer</div>
+        <div class="fw-bold text-primary small" id="statBestDiscount">—</div>
+        <a href="{{ url_for('compare_hotels') }}" id="openComparePageLink" class="small fw-semibold text-decoration-underline">
+          Compare Table &rarr;
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Provider Notice / Error Banner -->
+  <div id="providerAlertBox" class="alert alert-info mb-4 d-none" role="alert">
+    <div>
+      <i class="bi bi-info-circle me-1"></i>
+      <span id="providerAlertText"></span>
+    </div>
+  </div>
+
+  <!-- Intelligent Recommendation Categories -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h2 class="h5 mb-0" style="color:var(--emerald-950);">
+            <i class="bi bi-stars text-warning me-1"></i> Smart Hotel Recommendations
+          </h2>
+          <small class="text-muted">Ranked by verified ratings, ₹ INR value, distance, facilities &amp; availability</small>
+        </div>
+        <span class="badge badge-info" id="providerBadge">Provider: Detecting...</span>
+      </div>
+
+      <div class="d-flex gap-2 overflow-auto pb-2 mb-3" id="recTabs">
+        <button type="button" class="rec-pill active" data-rec="best_budget">Best Budget</button>
+        <button type="button" class="rec-pill" data-rec="best_luxury">Best Luxury</button>
+        <button type="button" class="rec-pill" data-rec="best_rated">Best Rated</button>
+        <button type="button" class="rec-pill" data-rec="family_friendly">Family-Friendly</button>
+        <button type="button" class="rec-pill" data-rec="couple_friendly">Couple-Friendly</button>
+        <button type="button" class="rec-pill" data-rec="best_facilities">Best Facilities</button>
+        <button type="button" class="rec-pill" data-rec="free_wifi">Free Wi-Fi</button>
+        <button type="button" class="rec-pill" data-rec="free_breakfast">Free Breakfast</button>
+        <button type="button" class="rec-pill" data-rec="parking">Parking</button>
+        <button type="button" class="rec-pill" data-rec="swimming_pool">Swimming Pool</button>
+        <button type="button" class="rec-pill" data-rec="restaurant">Restaurant</button>
+      </div>
+
+      <div class="row g-3" id="recCardsContainer">
+        <div class="col-12 text-muted small">Loading intelligent recommendations...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace: Filters + Map & Hotel Results -->
+  <div class="row g-4">
+    <!-- Desktop Filters Sidebar -->
+    <aside class="col-lg-3 d-none d-lg-block">
+      <div class="card sticky-top" style="top:88px;">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="h6 mb-0 fw-bold text-uppercase">Advanced Filters</h3>
+            <button type="button" class="btn btn-sm btn-outline py-1 px-2" onclick="resetFilters()">Reset</button>
+          </div>
+          <div id="desktopFiltersHost">
+            {% include "_finder_filters.html" ignore missing %}
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Results & Interactive Map Column -->
+    <section class="col-lg-9">
+      <!-- Sort & Map Toggle Bar -->
+      <div class="card mb-3">
+        <div class="card-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <label for="sortSelect" class="small fw-bold text-muted mb-0 text-nowrap">Sort by:</label>
+            <select id="sortSelect" class="form-select form-select-sm" style="width:auto;">
+              <option value="distance_asc" {% if initial_sort == 'distance_asc' %}selected{% endif %}>Nearest Hotels</option>
+              <option value="price_asc" {% if initial_sort == 'price_asc' %}selected{% endif %}>Price: Low to High (₹)</option>
+              <option value="price_desc" {% if initial_sort == 'price_desc' %}selected{% endif %}>Price: High to Low (₹)</option>
+              <option value="rating_desc" {% if initial_sort == 'rating_desc' %}selected{% endif %}>Highest Rated</option>
+              <option value="best_value" {% if initial_sort == 'best_value' %}selected{% endif %}>Best Value for Money</option>
+            </select>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" id="toggleMapBtn" class="btn btn-outline btn-sm" onclick="toggleMapSection()">
+              <i class="bi bi-map"></i> Hide Map
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Map -->
+      <div class="card mb-4" id="mapCardWrapper">
+        <div class="card-body p-2">
+          <div id="hotelMap"></div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center px-2 pt-2 small text-muted gap-2">
+            <div>
+              <span class="me-3"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#0c221d;border:2px solid #c8a25a;"></span> Blissful Abodes (Bookable in ₹)</span>
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#24476e;"></span> External Live Listing</span>
+            </div>
+            <span id="mapEngineNote">
+              {% if google_maps_api_key %}Interactive Google Map{% else %}Interactive OpenStreetMap (Leaflet){% endif %}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading Spinner -->
+      <div id="loadingState" class="card mb-4 d-none">
+        <div class="card-body text-center py-5">
+          <div class="spinner-border text-success mb-3" role="status"></div>
+          <h3 class="h5 mb-1">Discovering nearby hotels...</h3>
+          <p class="text-muted small mb-0">Checking Blissful Abodes room inventory and fetching live neighbourhood properties.</p>
+        </div>
+      </div>
+
+      <!-- Error / Empty State -->
+      <div id="emptyState" class="card mb-4 d-none">
+        <div class="card-body text-center py-5">
+          <i class="bi bi-building-exclamation fs-1 text-muted d-block mb-2"></i>
+          <h3 class="h5" id="emptyStateTitle">No hotels matched your criteria</h3>
+          <p class="text-muted small mb-3" id="emptyStateMsg">
+            Try expanding your search radius to 20 km, adjusting your ₹ budget slider, or clearing facility filters.
+          </p>
+          <button type="button" class="btn btn-gold btn-sm" onclick="resetFilters()">Clear Filters &amp; Retry</button>
+        </div>
+      </div>
+
+      <!-- Hotel Cards Feed -->
+      <div id="hotelsList" class="d-flex flex-column gap-3"></div>
+    </section>
+  </div>
+</div>
+
+<!-- Mobile Filters Offcanvas -->
+<div class="offcanvas offcanvas-start" tabindex="-1" id="filtersOffcanvas">
+  <div class="offcanvas-header">
+    <h5 class="offcanvas-title">Advanced Hotel Filters</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body" id="mobileFiltersHost"></div>
+</div>
+
+<!-- Floating Compare Dock -->
+<div class="compare-dock" id="compareDock">
+  <div>
+    <div class="fw-bold small"><span id="compareCount">0</span> Hotels Selected</div>
+    <div style="font-size:0.74rem; color:rgba(255,255,255,0.75);">Compare ₹ tariffs, GST &amp; facilities side by side</div>
+  </div>
+  <button type="button" class="btn btn-gold btn-sm" onclick="openComparePage()">Compare Now</button>
+  <button type="button" class="btn btn-outline-light btn-sm" onclick="clearCompare()">Clear</button>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if google_maps_api_key %}
+  <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}"></script>
+{% else %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% endif %}
+
+<script>
+  const HAS_GOOGLE_MAPS = {{ 'true' if google_maps_api_key else 'false' }};
+  let currentCoords = null; // { lat, lng } when using GPS
+  let lastSearchPayload = null;
+  let activeRecKey = 'best_budget';
+  let selectedCompareIds = [];
+  let leafletMap = null;
+  let leafletLayerGroup = null;
+  let googleMap = null;
+  let googleMarkers = [];
+  let googleCircle = null;
+  let googleInfoWindow = null;
+
+  function filterPanelMarkup(prefix) {
+    return `
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Listing Source</label>
+        <select class="form-select form-select-sm filter-ctrl" data-filter="source">
+          <option value="">All Nearby Hotels</option>
+          <option value="blissful">Blissful Abodes (Instant Booking)</option>
+          <option value="external">External Live Listings</option>
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold d-flex justify-content-between">
+          <span>Min Budget</span>
+          <span class="text-success" id="${prefix}MinBudgetVal">₹500</span>
+        </label>
+        <input type="range" class="form-range filter-ctrl" data-filter="min_budget"
+               min="500" max="15000" step="500" value="500"
+               oninput="syncFilterBudget('${prefix}', 'min', this.value)" />
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold d-flex justify-content-between">
+          <span>Max Budget</span>
+          <span class="text-success" id="${prefix}MaxBudgetVal">₹20,000+</span>
+        </label>
+        <input type="range" class="form-range filter-ctrl" data-filter="max_budget"
+               min="1000" max="20000" step="500" value="20000"
+               oninput="syncFilterBudget('${prefix}', 'max', this.value)" />
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Star Rating</label>
+        <select class="form-select form-select-sm filter-ctrl" data-filter="min_rating">
+          <option value="">Any Rating</option>
+          <option value="3">3.0★ &amp; above</option>
+          <option value="4">4.0★ &amp; above</option>
+          <option value="4.5">4.5★ &amp; above</option>
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Max Distance</label>
+        <select class="form-select form-select-sm filter-ctrl" data-filter="max_distance">
+          <option value="">Within Selected Radius</option>
+          <option value="2">Within 2 km</option>
+          <option value="5">Within 5 km</option>
+          <option value="10">Within 10 km</option>
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold">Hotel Category</label>
+        <select class="form-select form-select-sm filter-ctrl" data-filter="category">
+          <option value="">All Categories</option>
+          <option value="Budget">Budget</option>
+          <option value="Boutique">Boutique</option>
+          <option value="Business">Business</option>
+          <option value="Heritage">Heritage</option>
+          <option value="Resort">Resort</option>
+          <option value="Luxury">Luxury</option>
+          <option value="Hotel">Hotel</option>
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-bold">AC / Non-AC</label>
+        <select class="form-select form-select-sm filter-ctrl" data-filter="ac_type">
+          <option value="">Any</option>
+          <option value="ac">AC Rooms</option>
+          <option value="non-ac">Non-AC Rooms</option>
+        </select>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small fw-bold">Facilities &amp; Availability</label>
+        <div class="form-check mb-1">
+          <input class="form-check-input filter-ctrl" type="checkbox" data-filter="free_wifi" id="${prefix}_wifi" />
+          <label class="form-check-label small" for="${prefix}_wifi">Free Wi-Fi</label>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input filter-ctrl" type="checkbox" data-filter="free_breakfast" id="${prefix}_bfast" />
+          <label class="form-check-label small" for="${prefix}_bfast">Free Breakfast</label>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input filter-ctrl" type="checkbox" data-filter="swimming_pool" id="${prefix}_pool" />
+          <label class="form-check-label small" for="${prefix}_pool">Swimming Pool</label>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input filter-ctrl" type="checkbox" data-filter="parking" id="${prefix}_park" />
+          <label class="form-check-label small" for="${prefix}_park">Parking</label>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input filter-ctrl" type="checkbox" data-filter="restaurant" id="${prefix}_rest" />
+          <label class="form-check-label small" for="${prefix}_rest">Restaurant</label>
+        </div>
+        <div class="form-check mt-2 pt-2 border-top">
+          <input class="form-check-input filter-ctrl" type="checkbox" data-filter="available_only" id="${prefix}_avail" />
+          <label class="form-check-label small fw-semibold text-success" for="${prefix}_avail">Instant Booking Available Only</label>
+        </div>
+      </div>
+    `;
+  }
+
+  function syncFilterBudget(prefix, kind, val) {
+    const label = document.getElementById(`${prefix}${kind === 'min' ? 'Min' : 'Max'}BudgetVal`);
+    if (label) {
+      label.textContent = (kind === 'max' && Number(val) >= 20000) ? '₹20,000+' : formatINR(val);
+    }
+  }
+
+  function mountFilterPanels() {
+    const desktopHost = document.getElementById('desktopFiltersHost');
+    const mobileHost = document.getElementById('mobileFiltersHost');
+    if (desktopHost) desktopHost.innerHTML = filterPanelMarkup('dsk');
+    if (mobileHost) mobileHost.innerHTML = filterPanelMarkup('mob');
+
+    document.querySelectorAll('.filter-ctrl').forEach(el => {
+      el.addEventListener('change', (e) => {
+        const key = e.target.dataset.filter;
+        const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+        // Mirror across desktop and mobile panels
+        document.querySelectorAll(`.filter-ctrl[data-filter="${key}"]`).forEach(peer => {
+          if (peer !== e.target) {
+            if (peer.type === 'checkbox') peer.checked = val;
+            else peer.value = val;
+          }
+        });
+        syncFilterBudget('dsk', 'min', getFilterValue('min_budget'));
+        syncFilterBudget('dsk', 'max', getFilterValue('max_budget'));
+        syncFilterBudget('mob', 'min', getFilterValue('min_budget'));
+        syncFilterBudget('mob', 'max', getFilterValue('max_budget'));
+        runHotelSearch();
+      });
+    });
+  }
+
+  function getFilterValue(key) {
+    const el = document.querySelector(`#desktopFiltersHost .filter-ctrl[data-filter="${key}"]`);
+    if (!el) return '';
+    return el.type === 'checkbox' ? el.checked : el.value;
+  }
+
+  function resetFilters() {
+    document.querySelectorAll('.filter-ctrl').forEach(el => {
+      if (el.type === 'checkbox') el.checked = false;
+      else if (el.dataset.filter === 'min_budget') el.value = 500;
+      else if (el.dataset.filter === 'max_budget') el.value = 20000;
+      else el.value = '';
+    });
+    syncFilterBudget('dsk', 'min', 500);
+    syncFilterBudget('dsk', 'max', 20000);
+    syncFilterBudget('mob', 'min', 500);
+    syncFilterBudget('mob', 'max', 20000);
+    runHotelSearch();
+  }
+
+  function quickSearchCity(cityQuery) {
+    currentCoords = null;
+    document.getElementById('locationInput').value = cityQuery;
+    document.getElementById('gpsStatus').textContent = '';
+    runHotelSearch();
+  }
+
+  function useCurrentLocation() {
+    const statusEl = document.getElementById('gpsStatus');
+    if (!navigator.geolocation) {
+      statusEl.textContent = 'Geolocation is not supported by your browser.';
+      return;
+    }
+    statusEl.textContent = 'Requesting location permission...';
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        currentCoords = { lat, lng };
+        statusEl.textContent = 'Location acquired! Resolving address...';
+        try {
+          const resp = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`);
+          const data = await resp.json();
+          if (data.ok && data.location && data.location.formatted_address) {
+            document.getElementById('locationInput').value = data.location.formatted_address;
+          }
+        } catch (e) {}
+        statusEl.textContent = `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        runHotelSearch();
+      },
+      (err) => {
+        statusEl.textContent = `Permission denied or unavailable (${err.message}). Enter a city or PIN code instead.`;
+      },
+      { enableHighAccuracy: true, timeout: 9000 }
+    );
+  }
+
+  async function runHotelSearch() {
+    const loadingEl = document.getElementById('loadingState');
+    const emptyEl = document.getElementById('emptyState');
+    const listEl = document.getElementById('hotelsList');
+    const alertBox = document.getElementById('providerAlertBox');
+
+    loadingEl.classList.remove('d-none');
+    emptyEl.classList.add('d-none');
+    alertBox.classList.add('d-none');
+
+    const params = new URLSearchParams();
+    const locText = document.getElementById('locationInput').value.trim();
+    if (currentCoords) {
+      params.set('lat', currentCoords.lat);
+      params.set('lng', currentCoords.lng);
+    } else if (locText) {
+      params.set('q', locText);
+    }
+    params.set('radius', document.getElementById('radiusSelect').value);
+    params.set('check_in', document.getElementById('checkInInput').value);
+    params.set('check_out', document.getElementById('checkOutInput').value);
+    params.set('guests', document.getElementById('guestsInput').value);
+    params.set('sort', document.getElementById('sortSelect').value);
+
+    ['source', 'min_budget', 'max_budget', 'min_rating', 'max_distance', 'category', 'ac_type'].forEach(k => {
+      const v = getFilterValue(k);
+      if (v) params.set(k, v);
+    });
+    ['free_wifi', 'free_breakfast', 'swimming_pool', 'parking', 'restaurant', 'available_only'].forEach(k => {
+      if (getFilterValue(k)) params.set(k, 'true');
+    });
+
+    try {
+      const resp = await fetch(`/api/hotels/search?${params.toString()}`);
+      const data = await resp.json();
+      loadingEl.classList.add('d-none');
+
+      if (!data.ok) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('d-none');
+        document.getElementById('emptyStateTitle').textContent = 'Location not found';
+        document.getElementById('emptyStateMsg').textContent = data.error || 'Please try another city, landmark, or PIN code.';
+        return;
+      }
+
+      lastSearchPayload = data;
+      renderSummaryStrip(data);
+      renderRecommendations(data.recommendations);
+      renderMap(data);
+      renderHotelsList(data.hotels);
+
+      if (data.external_message) {
+        alertBox.classList.remove('d-none');
+        document.getElementById('providerAlertText').textContent = data.external_message;
+      }
+    } catch (err) {
+      loadingEl.classList.add('d-none');
+      emptyEl.classList.remove('d-none');
+      document.getElementById('emptyStateTitle').textContent = 'Unable to load hotel results';
+      document.getElementById('emptyStateMsg').textContent = `Network or server error: ${err.message}`;
+    }
+  }
+
+  function renderSummaryStrip(data) {
+    const loc = data.location || {};
+    document.getElementById('resolvedAddressText').textContent = `${loc.formatted_address || 'Selected Location'} (Radius: ${data.radius_km} km)`;
+    document.getElementById('lastUpdatedText').textContent = `Prices & availability updated: ${data.fetched_at_display}`;
+    document.getElementById('statTotalCount').textContent = String(data.hotels.length);
+    document.getElementById('statSourceSplit').textContent = `${data.blissful_count} bookable • ${data.external_count} external`;
+
+    const comp = data.comparison_summary || {};
+    document.getElementById('statLowestNight').textContent = comp.lowest_nightly_inr || 'N/A';
+    document.getElementById('statLowestName').textContent = comp.lowest_hotel ? comp.lowest_hotel.name : 'No priced listings';
+    document.getElementById('statHighestNight').textContent = comp.highest_nightly_inr || 'N/A';
+    document.getElementById('statHighestName').textContent = comp.highest_hotel ? comp.highest_hotel.name : 'No priced listings';
+    document.getElementById('statBestDiscount').textContent = comp.best_discount_hotel
+      ? `${comp.best_discount_hotel.discount_label} (${formatINRExact(comp.best_discount_hotel.discount_amount)} off)`
+      : 'Standard Rates';
+
+    const providerLabels = {
+      google_places: 'Live Feed: Google Places API + Blissful Abodes',
+      openstreetmap: 'Live Feed: OpenStreetMap Overpass + Blissful Abodes'
+    };
+    document.getElementById('providerBadge').textContent = providerLabels[data.external_provider] || 'Live Feed';
+  }
+
+  function renderRecommendations(recs) {
+    const container = document.getElementById('recCardsContainer');
+    const bucket = (recs && recs[activeRecKey]) ? recs[activeRecKey] : { items: [] };
+    if (!bucket.items || bucket.items.length === 0) {
+      container.innerHTML = `<div class="col-12 small text-muted">No properties in this radius match "${bucket.title || activeRecKey}" yet. Try increasing radius to 20 km.</div>`;
+      return;
+    }
+    container.innerHTML = bucket.items.map(item => `
+      <div class="col-md-4">
+        <div class="rec-mini-card">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+            <strong class="small text-dark">${escapeHtml(item.name)}</strong>
+            ${item.star_rating ? `<span class="badge badge-success">${item.star_rating}★</span>` : ''}
+          </div>
+          <div class="small text-muted mb-2">
+            ${escapeHtml(item.area || 'Nearby')} &bull; ${item.distance_km !== null ? item.distance_km + ' km' : ''}
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-success small">${item.price_inr ? item.price_inr + ' / night' : 'External Listing'}</span>
+            <button type="button" class="btn btn-outline btn-sm py-0 px-2" onclick="focusHotelCard('${item.hotel_id}')">View</button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderHotelsList(hotels) {
+    const listEl = document.getElementById('hotelsList');
+    const emptyEl = document.getElementById('emptyState');
+
+    if (!hotels || hotels.length === 0) {
+      listEl.innerHTML = '';
+      emptyEl.classList.remove('d-none');
+      document.getElementById('emptyStateTitle').textContent = 'No nearby hotels matched your filters';
+      document.getElementById('emptyStateMsg').textContent = 'Try increasing radius to 20 km or relaxing budget/amenity filters.';
+      return;
+    }
+
+    emptyEl.classList.add('d-none');
+    const checkIn = document.getElementById('checkInInput').value;
+    const checkOut = document.getElementById('checkOutInput').value;
+    const guests = document.getElementById('guestsInput').value;
+
+    listEl.innerHTML = hotels.map(h => {
+      const photoUrl = (h.photos && h.photos.length) ? h.photos[0] : '';
+      const detailUrl = h.is_blissful_abodes
+        ? `/hotel/${encodeURIComponent(h.hotel_id)}?check_in=${encodeURIComponent(checkIn)}&check_out=${encodeURIComponent(checkOut)}&guests=${encodeURIComponent(guests)}`
+        : `/hotel/external?id=${encodeURIComponent(h.hotel_id)}`;
+      const isChecked = selectedCompareIds.includes(h.hotel_id) ? 'checked' : '';
+
+      const ratingBlock = h.star_rating
+        ? `<span class="badge badge-success"><i class="bi bi-star-fill"></i> ${h.star_rating} / 5</span> <span class="small text-muted">(${h.review_count || 0} reviews)</span>`
+        : `<span class="small text-muted">No verified rating from provider</span>`;
+
+      const roomTypesHtml = (h.available_room_types && h.available_room_types.length)
+        ? `<div class="small mb-1"><strong>Available Rooms:</strong> ${h.available_room_types.map(escapeHtml).join(', ')} (${h.available_rooms_count} available)</div>`
+        : '';
+
+      const facilitiesHtml = (h.facilities && h.facilities.length)
+        ? h.facilities.slice(0, 6).map(f => `<span class="facility-chip"><i class="bi bi-check2-circle text-success"></i>${escapeHtml(f)}</span>`).join('')
+        : `<span class="small text-muted">Facilities not tagged by external source</span>`;
+
+      const contactHtml = (h.contact_phone || h.contact_email || h.website)
+        ? `<div class="small text-muted mt-2">
+             ${h.contact_phone ? `<span class="me-3"><i class="bi bi-telephone"></i> ${escapeHtml(h.contact_phone)}</span>` : ''}
+             ${h.contact_email ? `<span class="me-3"><i class="bi bi-envelope"></i> ${escapeHtml(h.contact_email)}</span>` : ''}
+             ${h.website ? `<a href="${escapeHtml(h.website)}" target="_blank" rel="noopener" class="text-decoration-underline">Website</a>` : ''}
+           </div>`
+        : '';
+
+      const pricingHtml = h.price_per_night_inr
+        ? `
+          <div class="price-box text-lg-end">
+            <div class="small text-muted">From</div>
+            <div class="fs-4 fw-bold text-dark">${h.price_per_night_inr} <span class="fs-6 fw-normal text-muted">/ night</span></div>
+            ${h.highest_price_per_night_inr && h.highest_price_per_night_inr !== h.price_per_night_inr
+              ? `<div class="small text-muted">Up to ${h.highest_price_per_night_inr} / night</div>` : ''}
+            <hr class="my-2" />
+            <div class="d-flex justify-content-between small"><span>${h.nights || 1} night(s)</span><span>${h.subtotal_inr}</span></div>
+            ${h.discount_amount > 0 ? `<div class="d-flex justify-content-between small text-success"><span>${escapeHtml(h.discount_label)}</span><span>-${h.discount_amount_inr}</span></div>` : ''}
+            ${h.additional_charges > 0 ? `<div class="d-flex justify-content-between small text-muted"><span>Additional fee</span><span>+${h.additional_charges_inr}</span></div>` : ''}
+            <div class="d-flex justify-content-between small text-muted"><span>GST (${h.gst_rate}%)</span><span>+${h.gst_amount_inr}</span></div>
+            <div class="d-flex justify-content-between fw-bold border-top pt-1 mt-1" style="color:var(--emerald-950);">
+              <span>Total Payable</span><span>${h.total_price_inr}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size:0.7rem;">Updated: ${escapeHtml(h.price_updated_display)}</div>
+          </div>
+        `
+        : `
+          <div class="price-box">
+            <div class="small fw-bold text-dark mb-1">External Live Listing</div>
+            <div class="small text-muted mb-2">
+              Live INR room tariff not disclosed by ${h.source === 'google_places' ? 'Google Places' : 'OpenStreetMap'}.
+            </div>
+            ${h.price_level_label ? `<span class="badge badge-info mb-2">${escapeHtml(h.price_level_label)}</span>` : ''}
+            <div class="text-muted" style="font-size:0.7rem;">Checked: ${escapeHtml(h.price_updated_display)}</div>
+          </div>
+        `;
+
+      const bookBtnHtml = h.is_blissful_abodes && h.is_bookable && h.primary_room_id
+        ? `<a href="/book/${encodeURIComponent(h.primary_room_id)}?check_in=${encodeURIComponent(checkIn)}&check_out=${encodeURIComponent(checkOut)}&guests=${encodeURIComponent(guests)}" class="btn btn-gold btn-sm flex-grow-1">Book Directly</a>`
+        : (h.google_maps_uri ? `<a href="${escapeHtml(h.google_maps_uri)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm flex-grow-1">Open in Maps</a>` : '');
+
+      return `
+        <article class="hotel-result-card" id="card-${escapeHtml(h.hotel_id)}">
+          <div class="row g-0">
+            <div class="col-md-4 hotel-photo-col">
+              ${photoUrl
+                ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(h.name)}" onerror="this.parentElement.innerHTML='<div class=\\'external-photo-fallback\\'><i class=\\'bi bi-building fs-1 mb-2\\'></i><div class=\\'small fw-semibold\\'>${escapeHtml(h.name)}</div></div>'" />`
+                : `<div class="external-photo-fallback">
+                     <i class="bi bi-building fs-1 mb-2"></i>
+                     <div class="small fw-semibold">${escapeHtml(h.name)}</div>
+                     <div style="font-size:0.74rem; opacity:0.8;">${escapeHtml(h.source_label)}</div>
+                   </div>`
+              }
+              <div style="position:absolute; top:10px; left:10px;">
+                <span class="${h.is_blissful_abodes ? 'source-badge-ba' : 'source-badge-ext'}">
+                  ${h.is_blissful_abodes ? 'Bookable on Blissful Abodes' : escapeHtml(h.source_label)}
+                </span>
+              </div>
+            </div>
+
+            <div class="col-md-8 p-3 p-lg-4">
+              <div class="row g-3">
+                <div class="col-lg-7 d-flex flex-column">
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <span class="badge badge-warning">${escapeHtml(h.category || 'Hotel')}</span>
+                    <span class="small fw-semibold text-primary">
+                      <i class="bi bi-geo-alt-fill"></i> ${h.distance_km !== null ? h.distance_km + ' km from searched location' : 'Nearby'}
+                    </span>
+                  </div>
+                  <h3 class="h4 mb-1" style="color:var(--emerald-950);">${escapeHtml(h.name)}</h3>
+                  <div class="mb-2">${ratingBlock}</div>
+                  <p class="small text-muted mb-2"><i class="bi bi-pin-map me-1"></i>${escapeHtml(h.address)}</p>
+                  ${roomTypesHtml}
+                  <div class="small text-muted mb-2">
+                    <i class="bi bi-clock me-1"></i>Check-in: ${escapeHtml(h.check_in_time)} &bull; Check-out: ${escapeHtml(h.check_out_time)}
+                  </div>
+                  <div class="d-flex flex-wrap gap-1 mb-2">${facilitiesHtml}</div>
+                  ${contactHtml}
+                </div>
+
+                <div class="col-lg-5 d-flex flex-column justify-content-between gap-2">
+                  ${pricingHtml}
+                  <div class="d-flex flex-wrap gap-2 mt-1">
+                    <a href="${detailUrl}" class="btn btn-emerald btn-sm flex-grow-1">View Details</a>
+                    ${bookBtnHtml}
+                  </div>
+                  <label class="d-flex align-items-center gap-2 small text-muted mt-1" style="cursor:pointer;">
+                    <input type="checkbox" class="form-check-input mt-0" ${isChecked}
+                           onchange="toggleCompare('${escapeHtml(h.hotel_id)}', this.checked)" />
+                    <span>Add to price comparison</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderMap(data) {
+    const loc = data.location;
+    if (!loc) return;
+    const center = { lat: Number(loc.lat), lng: Number(loc.lng) };
+    const radiusMeters = Number(data.radius_km || 5) * 1000;
+
+    if (HAS_GOOGLE_MAPS && window.google && window.google.maps) {
+      if (!googleMap) {
+        googleMap = new google.maps.Map(document.getElementById('hotelMap'), {
+          center,
+          zoom: 13,
+          mapTypeControl: false,
+          streetViewControl: false,
+        });
+        googleInfoWindow = new google.maps.InfoWindow();
+      } else {
+        googleMap.setCenter(center);
+      }
+
+      googleMarkers.forEach(m => m.setMap(null));
+      googleMarkers = [];
+      if (googleCircle) googleCircle.setMap(null);
+
+      googleCircle = new google.maps.Circle({
+        strokeColor: '#12332b',
+        strokeOpacity: 0.65,
+        strokeWeight: 1.5,
+        fillColor: '#1b483d',
+        fillOpacity: 0.08,
+        map: googleMap,
+        center,
+        radius: radiusMeters,
+      });
+
+      const userMarker = new google.maps.Marker({
+        position: center,
+        map: googleMap,
+        title: 'Searched Location',
+        icon: 'https://maps.google.com/mapfiles/ms/icons/red-dot.png',
+      });
+      googleMarkers.push(userMarker);
+
+      (data.hotels || []).forEach(h => {
+        const labelText = h.price_per_night_inr ? `${h.price_per_night_inr}` : 'Ext';
+        const marker = new google.maps.Marker({
+          position: { lat: Number(h.lat), lng: Number(h.lng) },
+          map: googleMap,
+          title: `${h.name} (${h.price_per_night_inr || 'External'})`,
+          label: {
+            text: labelText,
+            color: '#ffffff',
+            fontWeight: 'bold',
+            fontSize: '11px',
+          },
+        });
+        marker.addListener('click', () => {
+          const infoHtml = `
+            <div style="max-width:230px; font-family:inherit;">
+              <strong>${escapeHtml(h.name)}</strong><br/>
+              <small>${escapeHtml(h.address)}</small><br/>
+              <div style="margin:6px 0; font-weight:700; color:#12332b;">
+                ${h.price_per_night_inr ? h.price_per_night_inr + ' / night' : 'External Live Listing'}
+                ${h.distance_km !== null ? ' &bull; ' + h.distance_km + ' km' : ''}
+              </div>
+              <button onclick="focusHotelCard('${escapeHtml(h.hotel_id)}')" class="btn btn-sm btn-emerald">Highlight Hotel</button>
+            </div>
+          `;
+          googleInfoWindow.setContent(infoHtml);
+          googleInfoWindow.open(googleMap, marker);
+        });
+        googleMarkers.push(marker);
+      });
+      return;
+    }
+
+    // OpenStreetMap + Leaflet Interactive Map
+    if (typeof L === 'undefined') return;
+    if (!leafletMap) {
+      leafletMap = L.map('hotelMap').setView([center.lat, center.lng], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19,
+      }).addTo(leafletMap);
+      leafletLayerGroup = L.layerGroup().addTo(leafletMap);
+    } else {
+      leafletMap.setView([center.lat, center.lng], data.radius_km >= 20 ? 11 : (data.radius_km >= 10 ? 12 : 13));
+      leafletLayerGroup.clearLayers();
+    }
+
+    L.circle([center.lat, center.lng], {
+      radius: radiusMeters,
+      color: '#12332b',
+      fillColor: '#1b483d',
+      fillOpacity: 0.08,
+      weight: 1.5,
+    }).addTo(leafletLayerGroup);
+
+    L.circleMarker([center.lat, center.lng], {
+      radius: 9,
+      color: '#ffffff',
+      weight: 2,
+      fillColor: '#d9534f',
+      fillOpacity: 1,
+    })
+      .bindPopup(`<strong>Searched Location</strong><br/>${escapeHtml(loc.formatted_address || '')}`)
+      .addTo(leafletLayerGroup);
+
+    (data.hotels || []).forEach(h => {
+      const priceLabel = h.price_per_night_inr ? h.price_per_night_inr : 'Live';
+      const shortName = h.name.length > 18 ? h.name.slice(0, 17) + '…' : h.name;
+      const icon = L.divIcon({
+        className: 'custom-leaflet-pill',
+        html: `<div class="map-price-marker ${h.is_blissful_abodes ? '' : 'external'}">${escapeHtml(shortName)} &bull; ${escapeHtml(priceLabel)}</div>`,
+        iconSize: null,
+      });
+      const marker = L.marker([Number(h.lat), Number(h.lng)], { icon });
+      const detailUrl = h.is_blissful_abodes
+        ? `/hotel/${encodeURIComponent(h.hotel_id)}`
+        : `/hotel/external?id=${encodeURIComponent(h.hotel_id)}`;
+      marker.bindPopup(`
+        <div style="min-width:200px;">
+          <div class="fw-bold">${escapeHtml(h.name)}</div>
+          <div class="small text-muted mb-1">${escapeHtml(h.address)}</div>
+          <div class="small fw-bold mb-2">
+            ${h.price_per_night_inr ? h.price_per_night_inr + ' / night' : escapeHtml(h.source_label)}
+            ${h.distance_km !== null ? ' &bull; ' + h.distance_km + ' km' : ''}
+          </div>
+          <div class="d-flex gap-1">
+            <a href="${detailUrl}" class="btn btn-emerald btn-sm">Details</a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="focusHotelCard('${escapeHtml(h.hotel_id)}')">Scroll</button>
+          </div>
+        </div>
+      `);
+      marker.addTo(leafletLayerGroup);
+    });
+  }
+
+  function focusHotelCard(hotelId) {
+    document.querySelectorAll('.hotel-result-card').forEach(c => c.classList.remove('highlighted'));
+    const card = document.getElementById(`card-${hotelId}`);
+    if (card) {
+      card.classList.add('highlighted');
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function toggleMapSection() {
+    const wrapper = document.getElementById('mapCardWrapper');
+    const btn = document.getElementById('toggleMapBtn');
+    wrapper.classList.toggle('d-none');
+    const hidden = wrapper.classList.contains('d-none');
+    btn.innerHTML = hidden ? '<i class="bi bi-map"></i> Show Map' : '<i class="bi bi-map"></i> Hide Map';
+    if (!hidden && leafletMap) {
+      setTimeout(() => leafletMap.invalidateSize(), 120);
+    }
+  }
+
+  function toggleCompare(hotelId, checked) {
+    if (checked) {
+      if (!selectedCompareIds.includes(hotelId)) {
+        if (selectedCompareIds.length >= 4) {
+          selectedCompareIds.shift();
+        }
+        selectedCompareIds.push(hotelId);
+      }
+    } else {
+      selectedCompareIds = selectedCompareIds.filter(id => id !== hotelId);
+    }
+    updateCompareDock();
+  }
+
+  function clearCompare() {
+    selectedCompareIds = [];
+    updateCompareDock();
+    if (lastSearchPayload) renderHotelsList(lastSearchPayload.hotels);
+  }
+
+  function updateCompareDock() {
+    const dock = document.getElementById('compareDock');
+    document.getElementById('compareCount').textContent = String(selectedCompareIds.length);
+    if (selectedCompareIds.length > 0) dock.classList.add('visible');
+    else dock.classList.remove('visible');
+  }
+
+  function openComparePage() {
+    const checkIn = document.getElementById('checkInInput').value;
+    const checkOut = document.getElementById('checkOutInput').value;
+    const guests = document.getElementById('guestsInput').value;
+    const url = `/compare?ids=${encodeURIComponent(selectedCompareIds.join(','))}&check_in=${encodeURIComponent(checkIn)}&check_out=${encodeURIComponent(checkOut)}&guests=${encodeURIComponent(guests)}`;
+    window.location.href = url;
+  }
+
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  }
+
+  document.getElementById('finderSearchForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    currentCoords = null;
+    runHotelSearch();
+  });
+
+  document.getElementById('sortSelect').addEventListener('change', runHotelSearch);
+  document.getElementById('radiusSelect').addEventListener('change', runHotelSearch);
+
+  document.querySelectorAll('#recTabs .rec-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#recTabs .rec-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeRecKey = btn.dataset.rec;
+      if (lastSearchPayload) renderRecommendations(lastSearchPayload.recommendations);
+    });
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    mountFilterPanels();
+    runHotelSearch();
+  });
+</script>
+{% endblock %}

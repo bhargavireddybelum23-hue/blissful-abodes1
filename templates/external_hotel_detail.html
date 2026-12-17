@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}{{ hotel.name }} | External Listing Details{% endblock %}
+
+{% block extra_head %}
+{% if not google_maps_api_key %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+{% endif %}
+<style>
+  #extMap {
+    width: 100%;
+    height: 320px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a href="{{ url_for('nearby_hotels') }}" class="btn btn-outline btn-sm">&larr; Back to Nearby Finder</a>
+    <span class="badge badge-info">{{ hotel.source_label }}</span>
+  </div>
+
+  <div class="alert alert-info mb-4">
+    <div>
+      <strong>External Property Notice:</strong> This property was discovered via live external location data
+      ({{ 'Google Places API' if hotel.source == 'google_places' else 'OpenStreetMap' }}) and is not part of Blissful Abodes'
+      direct booking inventory. Only verified facts returned by the provider are displayed below.
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card mb-4">
+        {% if hotel.photos %}
+          <img src="{{ hotel.photos[0] }}" alt="{{ hotel.name }}" style="height:340px; width:100%; object-fit:cover;" onerror="handleImgError(this)" />
+        {% endif %}
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="badge badge-warning">{{ hotel.category or 'Hotel' }}</span>
+            {% if hotel.star_rating %}
+              <span class="badge badge-success">{{ hotel.star_rating }} / 5 ★ ({{ hotel.review_count }} reviews)</span>
+            {% endif %}
+          </div>
+          <h1 class="h2 mb-2" style="color:var(--emerald-950);">{{ hotel.name }}</h1>
+          <p class="text-muted mb-3"><i class="bi bi-geo-alt-fill me-1"></i>{{ hotel.address }}</p>
+          <p class="mb-3">{{ hotel.description }}</p>
+
+          <div class="row g-2 small mb-3">
+            <div class="col-sm-6"><strong>Check-In:</strong> {{ hotel.check_in_time }}</div>
+            <div class="col-sm-6"><strong>Check-Out:</strong> {{ hotel.check_out_time }}</div>
+            {% if hotel.contact_phone %}
+              <div class="col-sm-6"><strong>Phone:</strong> {{ hotel.contact_phone }}</div>
+            {% endif %}
+            {% if hotel.contact_email %}
+              <div class="col-sm-6"><strong>Email:</strong> {{ hotel.contact_email }}</div>
+            {% endif %}
+          </div>
+
+          {% if hotel.facilities %}
+            <h2 class="h6 fw-bold">Verified Facilities</h2>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              {% for f in hotel.facilities %}
+                <span class="badge" style="background:#f4f0e8; color:var(--ink-600); text-transform:none;">{{ f }}</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          <div class="p-3 rounded-3" style="background:#faf7f0; border:1px solid var(--border);">
+            <div class="fw-bold mb-1">Pricing &amp; Availability</div>
+            <p class="small text-muted mb-2">
+              Live room rates in INR (₹) are not exposed by {{ 'Google Places' if hotel.source == 'google_places' else 'OpenStreetMap' }} for this property.
+              {% if hotel.price_level_label %}Provider Price Tier: <strong>{{ hotel.price_level_label }}</strong>.{% endif %}
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+              {% if hotel.google_maps_uri %}
+                <a href="{{ hotel.google_maps_uri }}" target="_blank" rel="noopener" class="btn btn-emerald btn-sm">
+                  <i class="bi bi-map"></i> Open in Google Maps
+                </a>
+              {% endif %}
+              {% if hotel.website %}
+                <a href="{{ hotel.website }}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">
+                  <i class="bi bi-globe"></i> Visit Property Website
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% if hotel.reviews %}
+        <div class="card">
+          <div class="card-body">
+            <h2 class="h5 mb-3">Provider Reviews</h2>
+            {% for rev in hotel.reviews %}
+              <div class="border-bottom pb-2 mb-2">
+                <div class="d-flex justify-content-between">
+                  <strong>{{ rev.guest_name }}</strong>
+                  {% if rev.rating %}<span class="badge badge-success">{{ rev.rating }} ★</span>{% endif %}
+                </div>
+                <div class="small text-muted mb-1">{{ rev.title }}</div>
+                <p class="small mb-0">{{ rev.comment }}</p>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h5 mb-2">Location &amp; Directions</h2>
+          <p class="small text-muted">Coordinates: {{ hotel.lat }}, {{ hotel.lng }}</p>
+          <div id="extMap" class="mb-3"></div>
+          {% if hotel.google_maps_uri %}
+            <a href="{{ hotel.google_maps_uri }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm w-100">
+              <i class="bi bi-sign-turn-right"></i> Get Directions
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if google_maps_api_key %}
+  <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}"></script>
+{% else %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% endif %}
+<script>
+  const lat = {{ hotel.lat }};
+  const lng = {{ hotel.lng }};
+  if ({{ 'true' if google_maps_api_key else 'false' }} && window.google && window.google.maps) {
+    const map = new google.maps.Map(document.getElementById('extMap'), { center: { lat, lng }, zoom: 15 });
+    new google.maps.Marker({ position: { lat, lng }, map, title: {{ hotel.name|tojson }} });
+  } else if (typeof L !== 'undefined') {
+    const map = L.map('extMap').setView([lat, lng], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    L.marker([lat, lng]).addTo(map).bindPopup({{ hotel.name|tojson }}).openPopup();
+  }
+</script>
+{% endblock %}

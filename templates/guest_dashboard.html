@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}My Bookings (INR) | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+<style>
+  .dash-head {
+    padding: 34px 0 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .kpi-card {
+    padding: 20px;
+  }
+
+  .kpi-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--ink-400);
+    text-transform: uppercase;
+  }
+
+  .kpi-val {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--emerald-950);
+    margin-top: 4px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dash-head">
+    <div>
+      <h1 style="font-size:2rem; color:var(--emerald-950);">Guest Reservation Portal</h1>
+      <p style="color:var(--ink-600);">Signed in as {{ current_user.full_name }} ({{ current_user.email }})</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('nearby_hotels') }}" class="btn btn-outline">Find Nearby Hotels</a>
+      <a href="{{ url_for('rooms') }}" class="btn btn-gold">+ Book Another Room</a>
+    </div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="card kpi-card">
+      <div class="kpi-label">Active Reservations</div>
+      <div class="kpi-val">{{ active_count }}</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Total Bookings</div>
+      <div class="kpi-val">{{ bookings|length }}</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Total Stay Value (INR)</div>
+      <div class="kpi-val">{{ total_spent|inr_exact }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h2 style="font-size:1.35rem; margin-bottom:14px;">Your Reservation History &amp; Invoices</h2>
+      {% if bookings %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Booking ID</th>
+                <th>Property &amp; Room</th>
+                <th>Check-In / Out</th>
+                <th>Total (INR)</th>
+                <th>Status</th>
+                <th>SNS Alert</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in bookings %}
+                <tr>
+                  <td><strong>{{ b.booking_id }}</strong></td>
+                  <td>
+                    <div><strong>{{ b.hotel_name or 'Blissful Abodes' }}</strong></div>
+                    <div style="font-size:0.82rem; color:var(--ink-600);">Room {{ b.room_number }} &bull; {{ b.room_title }}</div>
+                  </td>
+                  <td>
+                    <div>{{ b.check_in }} &rarr; {{ b.check_out }}</div>
+                    <div style="font-size:0.8rem; color:var(--ink-400);">{{ b.nights }} night(s) &bull; {{ b.guests_count }} guest(s)</div>
+                  </td>
+                  <td>
+                    <strong>{{ b.total_price|inr_exact }}</strong>
+                    {% if b.gst_amount %}
+                      <div style="font-size:0.75rem; color:var(--ink-400);">Incl. {{ b.gst_rate }}% GST</div>
+                    {% endif %}
+                  </td>
+                  <td><span class="badge badge-{{ b.status }}">{{ b.status.replace('_', ' ') }}</span></td>
+                  <td style="font-size:0.82rem; color:var(--ink-600);">
+                    {% if b.notification_sent %}
+                      <span class="badge badge-success">Sent</span>
+                    {% else %}
+                      <span title="{{ b.notification_detail }}">Simulated</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div class="d-flex gap-1 flex-wrap">
+                      <a href="{{ url_for('booking_invoice', booking_id=b.booking_id) }}" class="btn btn-outline btn-sm">Invoice</a>
+                      {% if b.status in ('confirmed', 'checked_in') %}
+                        <form method="post" action="{{ url_for('cancel_booking', booking_id=b.booking_id) }}"
+                              onsubmit="return confirm('Cancel reservation {{ b.booking_id }}?');">
+                          <button type="submit" class="btn btn-danger-soft btn-sm">Cancel</button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div style="text-align:center; padding:34px 16px;">
+          <p style="color:var(--ink-600); margin-bottom:14px;">You have not made any reservations yet.</p>
+          <a href="{{ url_for('nearby_hotels') }}" class="btn btn-emerald">Discover Nearby Hotels</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

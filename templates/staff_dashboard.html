@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Staff Operations Portal | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+<style>
+  .dash-head {
+    padding: 34px 0 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .kpi-card {
+    padding: 18px;
+  }
+
+  .kpi-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--ink-400);
+    text-transform: uppercase;
+  }
+
+  .kpi-val {
+    font-size: 1.7rem;
+    font-weight: 700;
+    color: var(--emerald-950);
+    margin-top: 4px;
+  }
+
+  .room-tracker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 16px;
+    margin-bottom: 30px;
+  }
+
+  .tracker-card {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .filter-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .pill-btn {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .pill-btn.active {
+    background: var(--emerald-900);
+    color: #ffffff;
+    border-color: var(--emerald-900);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="dash-head">
+    <div>
+      <h1 style="font-size:2rem; color:var(--emerald-950);">Staff Operations &amp; Room Tracker</h1>
+      <p style="color:var(--ink-600);">Real-time room availability, housekeeping status, and guest check-in/out.</p>
+    </div>
+    <button type="button" id="refreshBtn" class="btn btn-outline btn-sm" onclick="refreshLiveRooms()">
+      &#8635; Sync Live Room Feed
+    </button>
+  </div>
+
+  <div class="kpi-row">
+    <div class="card kpi-card">
+      <div class="kpi-label">Available Rooms</div>
+      <div class="kpi-val" style="color:var(--success-fg);">{{ status_counts.available }}</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Occupied</div>
+      <div class="kpi-val" style="color:var(--info-fg);">{{ status_counts.occupied }}</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Cleaning</div>
+      <div class="kpi-val" style="color:var(--warning-fg);">{{ status_counts.cleaning }}</div>
+    </div>
+    <div class="card kpi-card">
+      <div class="kpi-label">Maintenance</div>
+      <div class="kpi-val" style="color:var(--danger-fg);">{{ status_counts.maintenance }}</div>
+    </div>
+  </div>
+
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+    <h2 style="font-size:1.35rem;">Live Room Availability Board</h2>
+    <div class="filter-pills" id="statusFilterPills">
+      <button type="button" class="pill-btn active" data-filter="all">All</button>
+      <button type="button" class="pill-btn" data-filter="available">Available</button>
+      <button type="button" class="pill-btn" data-filter="occupied">Occupied</button>
+      <button type="button" class="pill-btn" data-filter="cleaning">Cleaning</button>
+      <button type="button" class="pill-btn" data-filter="maintenance">Maintenance</button>
+    </div>
+  </div>
+
+  <div class="room-tracker-grid" id="trackerGrid">
+    {% for room in rooms %}
+      <div class="card tracker-card" data-status="{{ room.status }}" data-room-id="{{ room.room_id }}">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:1.05rem;">Room {{ room.room_number }}</strong>
+          <span class="badge badge-{{ room.status }} room-status-badge">{{ room.status }}</span>
+        </div>
+        <div style="font-size:0.88rem; color:var(--ink-600);">
+          {{ room.title }} &bull; {{ room.price_per_night|inr }}/nt
+        </div>
+        <form method="post" action="{{ url_for('update_room_status', room_id=room.room_id) }}" style="display:flex; gap:8px; margin-top:auto;">
+          <select name="status" style="padding:7px 10px; font-size:0.84rem;">
+            <option value="available" {% if room.status == 'available' %}selected{% endif %}>Available</option>
+            <option value="occupied" {% if room.status == 'occupied' %}selected{% endif %}>Occupied</option>
+            <option value="cleaning" {% if room.status == 'cleaning' %}selected{% endif %}>Cleaning</option>
+            <option value="maintenance" {% if room.status == 'maintenance' %}selected{% endif %}>Maintenance</option>
+          </select>
+          <button type="submit" class="btn btn-emerald btn-sm">Update</button>
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h2 style="font-size:1.35rem; margin-bottom:14px;">Guest Reservations &amp; Check-In Desk</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Booking ID</th>
+              <th>Guest</th>
+              <th>Room</th>
+              <th>Dates</th>
+              <th>Total (INR)</th>
+              <th>Status</th>
+              <th>Front Desk Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in bookings %}
+              <tr>
+                <td><strong>{{ b.booking_id }}</strong></td>
+                <td>
+                  <div><strong>{{ b.guest_name }}</strong></div>
+                  <div style="font-size:0.8rem; color:var(--ink-400);">{{ b.guest_email }}</div>
+                </td>
+                <td>Room {{ b.room_number }} ({{ b.room_title }})</td>
+                <td>{{ b.check_in }} &rarr; {{ b.check_out }}</td>
+                <td><strong>{{ b.total_price|inr_exact }}</strong></td>
+                <td><span class="badge badge-{{ b.status }}">{{ b.status.replace('_', ' ') }}</span></td>
+                <td>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <a href="{{ url_for('booking_invoice', booking_id=b.booking_id) }}" class="btn btn-outline btn-sm">Invoice</a>
+                    {% if b.status == 'confirmed' %}
+                      <form method="post" action="{{ url_for('update_booking_status', booking_id=b.booking_id) }}">
+                        <input type="hidden" name="action" value="check_in" />
+                        <button type="submit" class="btn btn-emerald btn-sm">Check In</button>
+                      </form>
+                    {% elif b.status == 'checked_in' %}
+                      <form method="post" action="{{ url_for('update_booking_status', booking_id=b.booking_id) }}">
+                        <input type="hidden" name="action" value="check_out" />
+                        <button type="submit" class="btn btn-gold btn-sm">Check Out</button>
+                      </form>
+                    {% endif %}
+                    {% if b.status in ('confirmed', 'checked_in') %}
+                      <form method="post" action="{{ url_for('cancel_booking', booking_id=b.booking_id) }}"
+                            onsubmit="return confirm('Cancel booking {{ b.booking_id }}?');">
+                        <button type="submit" class="btn btn-danger-soft btn-sm">Cancel</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const pills = document.querySelectorAll('#statusFilterPills .pill-btn');
+  const trackerCards = document.querySelectorAll('#trackerGrid .tracker-card');
+
+  pills.forEach(btn => {
+    btn.addEventListener('click', () => {
+      pills.forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      const filter = btn.dataset.filter;
+      trackerCards.forEach(card => {
+        card.style.display = (filter === 'all' || card.dataset.status === filter) ? 'flex' : 'none';
+      });
+    });
+  });
+
+  async function refreshLiveRooms() {
+    const btn = document.getElementById('refreshBtn');
+    btn.textContent = 'Syncing...';
+    try {
+      const resp = await fetch("{{ url_for('api_rooms_availability') }}");
+      const data = await resp.json();
+      data.rooms.forEach(r => {
+        const card = document.querySelector(`[data-room-id="${r.room_id}"]`);
+        if (card) {
+          card.dataset.status = r.status;
+          const badge = card.querySelector('.room-status-badge');
+          if (badge) {
+            badge.className = `badge badge-${r.status} room-status-badge`;
+            badge.textContent = r.status;
+          }
+        }
+      });
+      btn.textContent = '✓ Synced';
+      setTimeout(() => { btn.textContent = '↻ Sync Live Room Feed'; }, 1800);
+    } catch (e) {
+      btn.textContent = 'Sync Failed';
+    }
+  }
+</script>
+{% endblock %}

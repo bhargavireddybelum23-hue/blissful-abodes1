@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Reserve {{ room.title }} | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+<style>
+  .booking-layout {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 28px;
+    padding: 36px 0 0;
+    align-items: start;
+  }
+
+  .summary-box {
+    background: #f6f2e9;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    margin: 16px 0;
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 0.92rem;
+  }
+
+  .summary-total {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    margin-top: 8px;
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: var(--emerald-950);
+  }
+
+  @media (max-width: 860px) {
+    .booking-layout { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container booking-layout">
+  <div class="card">
+    <div class="room-media" style="height:280px;">
+      <img src="{{ room.image_url }}" alt="{{ room.title }}" id="previewImg" onerror="handleImgError(this)" />
+      <span class="badge badge-{{ room.status }} room-media-tag">{{ room.status }}</span>
+      <span class="room-price-tag" id="previewPriceTag">{{ room.price_per_night|inr }} / night</span>
+    </div>
+    <div class="card-body">
+      {% if hotel %}
+        <div class="small fw-bold text-success mb-1">
+          <a href="{{ url_for('hotel_detail', hotel_id=hotel.hotel_id) }}">{{ hotel.name }}</a> &bull; {{ hotel.city }}
+        </div>
+      {% endif %}
+      <div style="font-size:0.84rem; color:var(--ink-400); font-weight:600;" id="previewMeta">
+        Room {{ room.room_number }} &bull; {{ room.room_type }} &bull; {{ room.bed_type }} &bull; {{ 'AC' if room.ac_available else 'Non-AC' }}
+      </div>
+      <h1 style="font-size:1.85rem; margin:6px 0 10px;" id="previewTitle">{{ room.title }}</h1>
+      <p style="color:var(--ink-600); margin-bottom:16px;" id="previewDesc">{{ room.description }}</p>
+
+      {% if hotel %}
+        <div class="small text-muted mb-3">
+          <div><i class="bi bi-geo-alt me-1"></i>{{ hotel.address }}</div>
+          <div><i class="bi bi-clock me-1"></i>Check-in: {{ hotel.check_in_time }} &bull; Check-out: {{ hotel.check_out_time }}</div>
+        </div>
+      {% endif %}
+
+      <h3 style="font-size:1rem; margin-bottom:8px;">Included Amenities</h3>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;" id="previewAmenities">
+        {% for amenity in room.amenities %}
+          <span style="background:#f4f0e8; padding:5px 11px; border-radius:8px; font-size:0.82rem; font-weight:600; color:var(--ink-600);">
+            {{ amenity }}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <h2 style="font-size:1.55rem; margin-bottom:4px;">Complete Your Reservation (INR)</h2>
+      <p style="font-size:0.88rem; color:var(--ink-600); margin-bottom:18px;">
+        Confirmation &amp; GST Tax Invoice will be saved in {{ storage_mode|upper }} and emailed via AWS SNS to <strong>{{ current_user.email }}</strong>.
+      </p>
+
+      <form method="post" id="bookingForm">
+        {% if sibling_rooms and sibling_rooms|length > 1 %}
+          <div class="form-group">
+            <label for="roomSelect">Room Selection</label>
+            <select id="roomSelect" name="room_id">
+              {% for sr in sibling_rooms %}
+                <option value="{{ sr.room_id }}"
+                        data-rate="{{ sr.price_per_night }}"
+                        data-capacity="{{ sr.capacity }}"
+                        data-title="{{ sr.title }}"
+                        data-meta="Room {{ sr.room_number }} &bull; {{ sr.room_type }} &bull; {{ sr.bed_type }}"
+                        data-img="{{ sr.image_url }}"
+                        {% if sr.room_id == room.room_id %}selected{% endif %}>
+                  Room {{ sr.room_number }}: {{ sr.title }} ({{ sr.price_per_night|inr }}/night, Max {{ sr.capacity }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        {% else %}
+          <input type="hidden" name="room_id" value="{{ room.room_id }}" />
+        {% endif %}
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label for="check_in">Check-In Date</label>
+            <input type="date" id="check_in" name="check_in" min="{{ today_iso }}" value="{{ default_in }}" required />
+          </div>
+          <div class="form-group">
+            <label for="check_out">Check-Out Date</label>
+            <input type="date" id="check_out" name="check_out" min="{{ today_iso }}" value="{{ default_out }}" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="guests_count">Number of Guests (Max <span id="maxCapSpan">{{ room.capacity }}</span>)</label>
+          <select id="guests_count" name="guests_count" required>
+            {% for n in range(1, room.capacity + 1) %}
+              <option value="{{ n }}" {% if n == default_guests %}selected{% endif %}>{{ n }} Guest{{ 's' if n > 1 else '' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="special_requests">Special Requests (Optional)</label>
+          <textarea id="special_requests" name="special_requests" rows="2" placeholder="Early check-in, dietary preferences, airport pickup..."></textarea>
+        </div>
+
+        <div class="summary-box">
+          <div class="summary-row">
+            <span>Room Price per Night</span>
+            <span id="rateDisplay">{{ room.price_per_night|inr }}</span>
+          </div>
+          <div class="summary-row">
+            <span>Number of Nights</span>
+            <span id="nightsDisplay">2</span>
+          </div>
+          <div class="summary-row">
+            <span>Subtotal</span>
+            <span id="subtotalDisplay">{{ (room.price_per_night * 2)|inr_exact }}</span>
+          </div>
+          <div class="summary-row text-muted">
+            <span>Taxes (GST <span id="gstRateDisplay">{{ hotel.gst_rate if hotel and hotel.gst_rate is not none else 12 }}</span>%)</span>
+            <span id="gstAmountDisplay">₹0</span>
+          </div>
+          <div class="summary-row text-muted">
+            <span>Additional Charges ({{ hotel.additional_charges_detail if hotel else 'None' }})</span>
+            <span id="addChargesDisplay">{{ (hotel.additional_charges if hotel else 0)|inr_exact }}</span>
+          </div>
+          <div class="summary-row text-success">
+            <span>Discount ({{ hotel.discount_label if hotel else 'Offer' }})</span>
+            <span id="discountDisplay">-₹0</span>
+          </div>
+          <div class="summary-row summary-total">
+            <span>Final Payable Amount (INR)</span>
+            <span id="totalDisplay">₹0</span>
+          </div>
+        </div>
+
+        <p id="dateError" style="color:var(--danger-fg); font-size:0.84rem; font-weight:600; display:none; margin-bottom:10px;"></p>
+
+        <button type="submit" id="confirmBtn" class="btn btn-gold" style="width:100%; padding:13px;">
+          Confirm Booking &amp; Generate GST Invoice
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let rate = {{ room.price_per_night }};
+  const explicitHotelGst = {{ hotel.gst_rate if hotel and hotel.gst_rate is not none else 'null' }};
+  const discountPct = {{ hotel.discount_pct if hotel else 0 }};
+  const additionalCharges = {{ hotel.additional_charges if hotel else 0 }};
+
+  const roomSelect = document.getElementById('roomSelect');
+  const checkInEl = document.getElementById('check_in');
+  const checkOutEl = document.getElementById('check_out');
+  const guestsEl = document.getElementById('guests_count');
+  const rateEl = document.getElementById('rateDisplay');
+  const nightsEl = document.getElementById('nightsDisplay');
+  const subtotalEl = document.getElementById('subtotalDisplay');
+  const gstRateEl = document.getElementById('gstRateDisplay');
+  const gstAmtEl = document.getElementById('gstAmountDisplay');
+  const addEl = document.getElementById('addChargesDisplay');
+  const discEl = document.getElementById('discountDisplay');
+  const totalEl = document.getElementById('totalDisplay');
+  const errEl = document.getElementById('dateError');
+  const btnEl = document.getElementById('confirmBtn');
+
+  function effectiveGstRate(nightly) {
+    if (explicitHotelGst !== null) return explicitHotelGst;
+    if (nightly <= 1000) return 0;
+    if (nightly <= 7500) return 12;
+    return 18;
+  }
+
+  function updateSummary() {
+    if (!checkInEl.value || !checkOutEl.value) return;
+    const inDate = new Date(checkInEl.value + 'T00:00:00');
+    const outDate = new Date(checkOutEl.value + 'T00:00:00');
+    const diffDays = Math.round((outDate - inDate) / (1000 * 60 * 60 * 24));
+
+    rateEl.textContent = formatINR(rate);
+
+    if (diffDays <= 0) {
+      errEl.textContent = 'Check-out date must be at least 1 day after check-in.';
+      errEl.style.display = 'block';
+      nightsEl.textContent = '0';
+      subtotalEl.textContent = '₹0';
+      gstAmtEl.textContent = '₹0';
+      discEl.textContent = '-₹0';
+      totalEl.textContent = '₹0';
+      btnEl.disabled = true;
+    } else {
+      errEl.style.display = 'none';
+      btnEl.disabled = false;
+      const subtotal = Math.round(diffDays * rate * 100) / 100;
+      const gstPct = effectiveGstRate(rate);
+      const gstAmt = Math.round(subtotal * (gstPct / 100) * 100) / 100;
+      const discAmt = Math.round(Math.min(subtotal * (discountPct / 100), subtotal + additionalCharges) * 100) / 100;
+      const finalAmt = Math.max(0, Math.round((subtotal + gstAmt + additionalCharges - discAmt) * 100) / 100);
+
+      nightsEl.textContent = String(diffDays);
+      subtotalEl.textContent = formatINRExact(subtotal);
+      gstRateEl.textContent = String(gstPct);
+      gstAmtEl.textContent = '+' + formatINRExact(gstAmt);
+      addEl.textContent = '+' + formatINRExact(additionalCharges);
+      discEl.textContent = '-' + formatINRExact(discAmt);
+      totalEl.textContent = formatINRExact(finalAmt);
+    }
+  }
+
+  if (roomSelect) {
+    roomSelect.addEventListener('change', () => {
+      const opt = roomSelect.options[roomSelect.selectedIndex];
+      rate = Number(opt.dataset.rate || 0);
+      const maxCap = Number(opt.dataset.capacity || 2);
+      document.getElementById('previewPriceTag').textContent = formatINR(rate) + ' / night';
+      document.getElementById('previewTitle').textContent = opt.dataset.title || '';
+      document.getElementById('previewMeta').innerHTML = opt.dataset.meta || '';
+      document.getElementById('previewImg').src = opt.dataset.img || '';
+      document.getElementById('maxCapSpan').textContent = String(maxCap);
+
+      const curGuests = Number(guestsEl.value || 1);
+      guestsEl.innerHTML = '';
+      for (let i = 1; i <= maxCap; i++) {
+        const o = document.createElement('option');
+        o.value = String(i);
+        o.textContent = `${i} Guest${i > 1 ? 's' : ''}`;
+        if (i === Math.min(curGuests, maxCap)) o.selected = true;
+        guestsEl.appendChild(o);
+      }
+      updateSummary();
+    });
+  }
+
+  checkInEl.addEventListener('change', updateSummary);
+  checkOutEl.addEventListener('change', updateSummary);
+  updateSummary();
+</script>
+{% endblock %}

@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+{% block title %}{{ hotel.name }} | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+{% if not google_maps_api_key %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+{% endif %}
+<style>
+  .gallery-img {
+    height: 390px;
+    width: 100%;
+    object-fit: cover;
+    border-radius: 14px;
+  }
+
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+  }
+
+  .cal-day {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 6px;
+    text-align: center;
+    cursor: pointer;
+    background: #ffffff;
+    transition: all 0.15s;
+  }
+
+  .cal-day.avail {
+    border-color: #bfe7d1;
+    background: #f5fbf7;
+  }
+
+  .cal-day.avail:hover {
+    border-color: var(--emerald-800);
+    background: #e7f6ee;
+  }
+
+  .cal-day.full {
+    background: #fdebec;
+    border-color: #f5c6c9;
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  #detailMap {
+    width: 100%;
+    height: 290px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+
+  @media (max-width: 768px) {
+    .cal-grid { grid-template-columns: repeat(4, 1fr); }
+    .gallery-img { height: 250px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0 small">
+        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('nearby_hotels', q=hotel.city) }}">Nearby Finder</a></li>
+        <li class="breadcrumb-item active">{{ hotel.name }}</li>
+      </ol>
+    </nav>
+    <span class="badge badge-success">Blissful Abodes Verified &bull; Instant Booking</span>
+  </div>
+
+  <!-- Header & Gallery -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      {% if hotel.photos %}
+        <div id="hotelGalleryCarousel" class="carousel slide" data-bs-ride="carousel">
+          <div class="carousel-inner rounded-4 shadow-sm">
+            {% for photo in hotel.photos %}
+              <div class="carousel-item {% if loop.first %}active{% endif %}">
+                <img src="{{ photo }}" class="gallery-img" alt="{{ hotel.name }} photo {{ loop.index }}" onerror="handleImgError(this)" />
+              </div>
+            {% endfor %}
+          </div>
+          {% if hotel.photos|length > 1 %}
+            <button class="carousel-control-prev" type="button" data-bs-target="#hotelGalleryCarousel" data-bs-slide="prev">
+              <span class="carousel-control-prev-icon"></span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#hotelGalleryCarousel" data-bs-slide="next">
+              <span class="carousel-control-next-icon"></span>
+            </button>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card h-100">
+        <div class="card-body d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="badge badge-warning">{{ hotel.category }}</span>
+              {% if hotel.star_rating %}
+                <span class="badge badge-success"><i class="bi bi-star-fill"></i> {{ hotel.star_rating }} / 5 ({{ hotel.review_count }})</span>
+              {% endif %}
+            </div>
+            <h1 class="h3 mb-2" style="color:var(--emerald-950);">{{ hotel.name }}</h1>
+            <p class="small text-muted mb-2"><i class="bi bi-geo-alt-fill text-success me-1"></i>{{ hotel.address }}</p>
+            <p class="small text-dark mb-3">{{ hotel.description }}</p>
+
+            <div class="small text-muted mb-2">
+              <div><i class="bi bi-clock me-1"></i>Check-in: <strong>{{ hotel.check_in_time }}</strong></div>
+              <div><i class="bi bi-clock-history me-1"></i>Check-out: <strong>{{ hotel.check_out_time }}</strong></div>
+              {% if hotel.contact_phone %}
+                <div><i class="bi bi-telephone me-1"></i>{{ hotel.contact_phone }}</div>
+              {% endif %}
+              {% if hotel.contact_email %}
+                <div><i class="bi bi-envelope me-1"></i>{{ hotel.contact_email }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="p-3 rounded-3 mt-2" style="background:#faf7f0; border:1px solid var(--border);">
+            <div class="small text-muted">Rooms starting from</div>
+            <div class="fs-3 fw-bold" style="color:var(--emerald-950);">
+              {{ hotel.price_per_night|inr }} <span class="fs-6 fw-normal text-muted">/ night</span>
+            </div>
+            <div class="small text-success fw-semibold">
+              {{ hotel.discount_label }} &bull; Updated {{ hotel.price_updated_display }}
+            </div>
+            {% if hotel.primary_room_id %}
+              <a href="{{ url_for('book_room', room_id=hotel.primary_room_id, check_in=check_in, check_out=check_out, guests=guests) }}"
+                 class="btn btn-gold w-100 mt-3">
+                Book Best Available Room
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stay Date Selector -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small fw-bold">Check-In Date</label>
+          <input type="date" name="check_in" id="detailCheckIn" class="form-control" min="{{ today_iso }}" value="{{ check_in }}" />
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-bold">Check-Out Date</label>
+          <input type="date" name="check_out" id="detailCheckOut" class="form-control" min="{{ today_iso }}" value="{{ check_out }}" />
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-bold">Guests</label>
+          <select name="guests" class="form-select">
+            {% for g in [1,2,3,4,5,6] %}
+              <option value="{{ g }}" {% if guests == g %}selected{% endif %}>{{ g }} Guest{{ 's' if g > 1 else '' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <button type="submit" class="btn btn-emerald w-100">Update Stay Availability &amp; ₹ Total</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Available Room Types & INR Pricing Breakdown -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h2 class="h4 mb-3" style="color:var(--emerald-950);">Available Rooms &amp; Transparent INR Pricing</h2>
+      <div class="row g-3">
+        {% for rm in hotel_rooms %}
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="row g-0 h-100">
+                <div class="col-sm-5 room-media" style="height:auto; min-height:200px;">
+                  <img src="{{ rm.image_url }}" alt="{{ rm.title }}" onerror="handleImgError(this)" />
+                  <span class="badge badge-{{ rm.status }} room-media-tag">{{ rm.status }}</span>
+                </div>
+                <div class="col-sm-7 p-3 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="small text-muted fw-semibold">
+                      Room {{ rm.room_number }} &bull; {{ rm.room_type }} &bull; {{ 'AC' if rm.ac_available else 'Non-AC' }}
+                    </div>
+                    <h3 class="h5 mb-1">{{ rm.title }}</h3>
+                    <div class="small text-muted mb-2">{{ rm.bed_type }} &bull; Max {{ rm.capacity }} Guests</div>
+                    <p class="small text-muted mb-2">{{ rm.description }}</p>
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                      {% for am in rm.amenities[:4] %}
+                        <span class="badge" style="background:#f4f0e8; color:var(--ink-600); font-weight:600; text-transform:none;">{{ am }}</span>
+                      {% endfor %}
+                    </div>
+                  </div>
+
+                  <div class="p-2 rounded-3" style="background:#faf7f0; border:1px solid var(--border);">
+                    <div class="d-flex justify-content-between small">
+                      <span>{{ rm.breakdown.nightly_rate|inr }} &times; {{ rm.breakdown.nights }} night(s)</span>
+                      <strong>{{ rm.breakdown.subtotal|inr_exact }}</strong>
+                    </div>
+                    {% if rm.breakdown.discount_amount > 0 %}
+                      <div class="d-flex justify-content-between small text-success">
+                        <span>Discount</span>
+                        <span>-{{ rm.breakdown.discount_amount|inr_exact }}</span>
+                      </div>
+                    {% endif %}
+                    {% if rm.breakdown.additional_charges > 0 %}
+                      <div class="d-flex justify-content-between small text-muted">
+                        <span>Service Charge</span>
+                        <span>+{{ rm.breakdown.additional_charges|inr_exact }}</span>
+                      </div>
+                    {% endif %}
+                    <div class="d-flex justify-content-between small text-muted">
+                      <span>GST ({{ rm.breakdown.gst_rate }}%)</span>
+                      <span>+{{ rm.breakdown.gst_amount|inr_exact }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between fw-bold border-top pt-1 mt-1">
+                      <span>Total Payable</span>
+                      <span>{{ rm.breakdown.final_amount|inr_exact }}</span>
+                    </div>
+                  </div>
+
+                  <div class="mt-2">
+                    {% if rm.date_available %}
+                      <a href="{{ url_for('book_room', room_id=rm.room_id, check_in=check_in, check_out=check_out, guests=guests) }}"
+                         class="btn btn-gold btn-sm w-100">
+                        Book Room {{ rm.room_number }} &bull; {{ rm.breakdown.final_amount|inr_exact }}
+                      </a>
+                    {% else %}
+                      <button class="btn btn-outline btn-sm w-100" disabled>{{ rm.availability_note }}</button>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Facilities + 28-Day Availability Calendar -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-5">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h5 mb-3" style="color:var(--emerald-950);">Facilities &amp; Services</h2>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% for fac in hotel.facilities %}
+              <span class="badge" style="background:#eef6f1; color:#136c43; text-transform:none; font-size:0.82rem; padding:6px 12px;">
+                <i class="bi bi-check-circle-fill me-1"></i>{{ fac }}
+              </span>
+            {% endfor %}
+          </div>
+          <hr />
+          <div class="row g-2 small">
+            <div class="col-6"><strong>AC Status:</strong> {{ hotel.ac_type }}</div>
+            <div class="col-6"><strong>Free Wi-Fi:</strong> {{ 'Yes' if hotel.free_wifi else 'No' }}</div>
+            <div class="col-6"><strong>Breakfast:</strong> {{ 'Complimentary' if hotel.free_breakfast else 'Paid / Optional' }}</div>
+            <div class="col-6"><strong>Parking:</strong> {{ 'Available' if hotel.parking else 'Street Only' }}</div>
+            <div class="col-6"><strong>Pool:</strong> {{ 'Yes' if hotel.swimming_pool else 'No' }}</div>
+            <div class="col-6"><strong>Couple-Friendly:</strong> {{ 'Yes (Valid ID)' if hotel.couple_friendly else 'Standard Policy' }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 mb-0" style="color:var(--emerald-950);">28-Day Availability Calendar</h2>
+            <small class="text-muted">Click any green date to set Check-In</small>
+          </div>
+          <div class="cal-grid">
+            {% for day in calendar_days %}
+              <div class="cal-day {{ 'avail' if day.available else 'full' }}"
+                   {% if day.available %}onclick="selectCalendarCheckIn('{{ day.date_iso }}')"{% endif %}
+                   title="{{ day.date_iso }}: {{ day.free_rooms }} of {{ day.total_rooms }} rooms free">
+                <div style="font-size:0.68rem; color:var(--ink-400);">{{ day.weekday }}</div>
+                <div class="fw-bold small">{{ day.day_num }} {{ day.month_short }}</div>
+                <div style="font-size:0.68rem;" class="{{ 'text-success fw-semibold' if day.available else 'text-danger' }}">
+                  {{ day.free_rooms ~ ' left' if day.available else 'Full' }}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Location & Directions + Guest Reviews -->
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h5 mb-2" style="color:var(--emerald-950);">Location &amp; Directions</h2>
+          <p class="small text-muted mb-3">{{ hotel.address }}</p>
+          <div id="detailMap" class="mb-3"></div>
+          <a href="{{ hotel.google_maps_uri }}" target="_blank" rel="noopener" class="btn btn-outline btn-sm w-100">
+            <i class="bi bi-sign-turn-right"></i> Get Directions in Google Maps
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h5 mb-3" style="color:var(--emerald-950);">
+            Verified Guest Ratings &amp; Reviews ({{ hotel.star_rating }}★ &bull; {{ hotel.review_count }} reviews)
+          </h2>
+
+          {% if current_user %}
+            <form method="post" action="{{ url_for('add_hotel_review', hotel_id=hotel.hotel_id) }}" class="p-3 rounded-3 mb-3" style="background:#faf7f0; border:1px solid var(--border);">
+              <div class="row g-2">
+                <div class="col-sm-4">
+                  <label class="form-label small fw-bold">Your Rating</label>
+                  <select name="rating" class="form-select form-select-sm" required>
+                    <option value="5">5 ★ Excellent</option>
+                    <option value="4">4 ★ Very Good</option>
+                    <option value="3">3 ★ Good</option>
+                    <option value="2">2 ★ Fair</option>
+                    <option value="1">1 ★ Poor</option>
+                  </select>
+                </div>
+                <div class="col-sm-8">
+                  <label class="form-label small fw-bold">Review Title</label>
+                  <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g. Clean rooms and helpful staff" />
+                </div>
+                <div class="col-12">
+                  <textarea name="comment" rows="2" class="form-control form-control-sm" placeholder="Share your experience..." required></textarea>
+                </div>
+                <div class="col-12 text-end">
+                  <button type="submit" class="btn btn-emerald btn-sm">Submit Review</button>
+                </div>
+              </div>
+            </form>
+          {% else %}
+            <p class="small text-muted mb-3">
+              <a href="{{ url_for('login', next=request.path) }}" class="text-decoration-underline fw-semibold">Sign in</a> to post a guest review.
+            </p>
+          {% endif %}
+
+          <div class="d-flex flex-column gap-3">
+            {% for rev in hotel.reviews %}
+              <div class="border-bottom pb-2">
+                <div class="d-flex justify-content-between align-items-center">
+                  <strong>{{ rev.title }}</strong>
+                  <span class="badge badge-success">{{ rev.rating }} ★</span>
+                </div>
+                <div class="small text-muted mb-1">
+                  {{ rev.guest_name }}
+                  {% if rev.verified_stay %}&bull; <span class="text-success fw-semibold">Verified Stay</span>{% endif %}
+                </div>
+                <p class="small mb-0">{{ rev.comment }}</p>
+              </div>
+            {% else %}
+              <p class="small text-muted">No reviews yet.</p>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if google_maps_api_key %}
+  <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}"></script>
+{% else %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+{% endif %}
+<script>
+  function selectCalendarCheckIn(dateIso) {
+    const inEl = document.getElementById('detailCheckIn');
+    const outEl = document.getElementById('detailCheckOut');
+    if (inEl) {
+      inEl.value = dateIso;
+      const next = new Date(dateIso + 'T00:00:00');
+      next.setDate(next.getDate() + 2);
+      if (outEl) outEl.value = next.toISOString().split('T')[0];
+      inEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  const lat = {{ hotel.lat }};
+  const lng = {{ hotel.lng }};
+  if ({{ 'true' if google_maps_api_key else 'false' }} && window.google && window.google.maps) {
+    const map = new google.maps.Map(document.getElementById('detailMap'), {
+      center: { lat, lng },
+      zoom: 15,
+    });
+    new google.maps.Marker({ position: { lat, lng }, map, title: {{ hotel.name|tojson }} });
+  } else if (typeof L !== 'undefined') {
+    const map = L.map('detailMap').setView([lat, lng], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    L.marker([lat, lng]).addTo(map).bindPopup({{ hotel.name|tojson }}).openPopup();
+  }
+</script>
+{% endblock %}

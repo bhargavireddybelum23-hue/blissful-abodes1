@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Booking Invoice {{ booking.booking_id }} | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+<style>
+  @media print {
+    .ba-navbar, footer, .no-print {
+      display: none !important;
+    }
+    body {
+      background: #ffffff;
+    }
+    .card {
+      box-shadow: none !important;
+      border: 1px solid #ccc !important;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width:860px;">
+  {% if just_confirmed %}
+    <div class="alert alert-success mb-4 no-print">
+      <div>
+        <strong>Reservation Confirmed!</strong> Your booking <strong>{{ booking.booking_id }}</strong> has been saved in {{ storage_mode|upper }} for <strong>{{ booking.total_price|inr_exact }}</strong>.
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <a href="{{ url_for('guest_dashboard') }}" class="btn btn-outline btn-sm">&larr; Back to My Bookings</a>
+    <button type="button" class="btn btn-emerald btn-sm" onclick="window.print()">
+      <i class="bi bi-printer"></i> Print / Save GST Invoice
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="card-body p-4 p-md-5">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-4 border-bottom mb-4">
+        <div>
+          <div class="brand-serif fs-3 fw-bold" style="color:var(--emerald-950);">Blissful Abodes</div>
+          <div class="small text-muted">{{ booking.hotel_name or 'Blissful Abodes Sanctuary' }}</div>
+          {% if hotel %}
+            <div class="small text-muted">{{ hotel.address }}</div>
+            <div class="small text-muted">{{ hotel.contact_phone }} &bull; {{ hotel.contact_email }}</div>
+          {% endif %}
+        </div>
+        <div class="text-md-end">
+          <div class="text-uppercase small fw-bold text-muted">Tax Invoice &amp; Confirmation</div>
+          <div class="fs-4 fw-bold" style="color:var(--emerald-950);">{{ booking.booking_id }}</div>
+          <span class="badge badge-{{ booking.status }}">{{ booking.status.replace('_', ' ') }}</span>
+          <div class="small text-muted mt-1">Currency: <strong>INR (₹)</strong></div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="small text-uppercase fw-bold text-muted mb-1">Guest Details</div>
+          <div class="fw-bold">{{ booking.guest_name }}</div>
+          <div class="small text-muted">{{ booking.guest_email }}</div>
+          <div class="small text-muted">Guests: {{ booking.guests_count }}</div>
+        </div>
+        <div class="col-md-6 text-md-end">
+          <div class="small text-uppercase fw-bold text-muted mb-1">Stay Details</div>
+          <div class="fw-bold">Room {{ booking.room_number }} &bull; {{ booking.room_title }}</div>
+          <div class="small text-muted">Check-In: <strong>{{ booking.check_in }}</strong> ({{ hotel.check_in_time if hotel else '14:00 IST' }})</div>
+          <div class="small text-muted">Check-Out: <strong>{{ booking.check_out }}</strong> ({{ hotel.check_out_time if hotel else '11:00 IST' }})</div>
+        </div>
+      </div>
+
+      <div class="table-wrap mb-4">
+        <table>
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th class="text-end">Rate / Info</th>
+              <th class="text-end">Amount (INR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Room Tariff ({{ booking.nights }} night{{ 's' if booking.nights != 1 else '' }})</td>
+              <td class="text-end">{{ booking.nightly_rate|inr_exact }} / night</td>
+              <td class="text-end fw-semibold">{{ booking.subtotal|inr_exact }}</td>
+            </tr>
+            <tr>
+              <td>Additional Charges ({{ booking.additional_charges_detail or 'Facility fee' }})</td>
+              <td class="text-end">Per stay</td>
+              <td class="text-end">+{{ booking.additional_charges|inr_exact }}</td>
+            </tr>
+            <tr>
+              <td>Discount ({{ booking.discount_label or 'Special Offer' }})</td>
+              <td class="text-end">Applied</td>
+              <td class="text-end text-success fw-semibold">-{{ booking.discount_amount|inr_exact }}</td>
+            </tr>
+            <tr>
+              <td>Goods &amp; Services Tax (GST @ {{ booking.gst_rate }}%)</td>
+              <td class="text-end">CGST {{ (booking.gst_rate / 2)|round(2) }}% + SGST {{ (booking.gst_rate / 2)|round(2) }}%</td>
+              <td class="text-end">+{{ booking.gst_amount|inr_exact }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr style="background:#faf7f0;">
+              <th colspan="2" class="fs-6" style="color:var(--emerald-950);">Final Payable Amount (INR)</th>
+              <th class="text-end fs-5" style="color:var(--emerald-950);">{{ booking.total_price|inr_exact }}</th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {% if booking.special_requests %}
+        <div class="p-3 rounded-3 mb-3" style="background:#f9f6ef; border:1px solid var(--border);">
+          <div class="small fw-bold text-muted text-uppercase">Special Requests</div>
+          <div class="small">{{ booking.special_requests }}</div>
+        </div>
+      {% endif %}
+
+      <div class="small text-muted text-center pt-3 border-top">
+        Generated by Blissful Abodes Cloud Booking Platform &bull; All amounts in Indian Rupees (INR / ₹).
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Sign In | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+<style>
+  .auth-wrap {
+    max-width: 480px;
+    margin: 48px auto 0;
+  }
+
+  .demo-box {
+    margin-top: 22px;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: #f6f2e9;
+    border: 1px dashed var(--gold-500);
+  }
+
+  .demo-btns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="auth-wrap card">
+    <div class="card-body" style="padding:30px;">
+      <h1 style="font-size:1.85rem; color:var(--emerald-950); margin-bottom:4px;">Welcome Back</h1>
+      <p style="font-size:0.9rem; color:var(--ink-600); margin-bottom:22px;">
+        Sign in to access Guest Bookings, Staff Room Tracking, or Admin Analytics.
+      </p>
+
+      <form method="post">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com" required />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="Enter your password" required />
+        </div>
+        <button type="submit" class="btn btn-emerald" style="width:100%; padding:12px;">Sign In</button>
+      </form>
+
+      <div class="demo-box">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--emerald-900); text-transform:uppercase;">
+          Quick Demo Accounts (One-Click Fill)
+        </div>
+        <div class="demo-btns">
+          <button type="button" class="btn btn-outline btn-sm" onclick="fillDemo('guest@blissfulabodes.com','Guest@123')">Guest</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="fillDemo('staff@blissfulabodes.com','Staff@123')">Staff</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="fillDemo('admin@blissfulabodes.com','Admin@123')">Admin</button>
+        </div>
+      </div>
+
+      <p style="text-align:center; margin-top:18px; font-size:0.88rem; color:var(--ink-600);">
+        New guest? <a href="{{ url_for('register') }}" style="color:var(--emerald-900); font-weight:700;">Create an account</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function fillDemo(email, pwd) {
+    document.getElementById('email').value = email;
+    document.getElementById('password').value = pwd;
+  }
+</script>
+{% endblock %}

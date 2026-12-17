@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Rooms & Suites (INR) | Blissful Abodes{% endblock %}
+
+{% block extra_head %}
+<style>
+  .page-header {
+    padding: 36px 0 20px;
+  }
+
+  .filter-bar {
+    padding: 18px;
+    margin-bottom: 24px;
+  }
+
+  .toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+
+  .room-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 24px;
+  }
+
+  .amenity-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 12px 0 16px;
+  }
+
+  .amenity-chip {
+    background: #f4f0e8;
+    color: var(--ink-600);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 6px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div>
+      <h1 style="font-size:2.2rem; color:var(--emerald-950);">Rooms &amp; Suites (₹ INR)</h1>
+      <p style="color:var(--ink-600); margin-bottom:0;">Filter by property, stay dates, guest capacity, category, or ₹500 – ₹20,000+ nightly budget.</p>
+    </div>
+    <a href="{{ url_for('nearby_hotels') }}" class="btn btn-gold btn-sm">
+      <i class="bi bi-map"></i> Search Nearby Hotels on Map
+    </a>
+  </div>
+
+  <div class="card filter-bar">
+    <form class="row g-2 align-items-end" method="get" action="{{ url_for('rooms') }}">
+      <div class="col-lg-2 col-md-4">
+        <label for="hotel_id">Property</label>
+        <select id="hotel_id" name="hotel_id">
+          <option value="">All Properties</option>
+          {% for h in hotels %}
+            <option value="{{ h.hotel_id }}" {% if filters.hotel_id == h.hotel_id %}selected{% endif %}>{{ h.city }} - {{ h.area }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-4 col-6">
+        <label for="check_in">Check-In</label>
+        <input type="date" id="check_in" name="check_in" min="{{ today_iso }}" value="{{ filters.check_in }}" />
+      </div>
+      <div class="col-lg-2 col-md-4 col-6">
+        <label for="check_out">Check-Out</label>
+        <input type="date" id="check_out" name="check_out" min="{{ today_iso }}" value="{{ filters.check_out }}" />
+      </div>
+      <div class="col-lg-2 col-md-3 col-6">
+        <label for="type">Room Type</label>
+        <select id="type" name="type">
+          <option value="">All Types</option>
+          {% for t in room_types %}
+            <option value="{{ t }}" {% if filters.type == t %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-1 col-md-3 col-6">
+        <label for="guests">Guests</label>
+        <input type="number" id="guests" name="guests" min="1" max="10" value="{{ filters.guests }}" />
+      </div>
+      <div class="col-lg-1 col-md-3 col-6">
+        <label for="min_price">Min (₹)</label>
+        <input type="number" id="min_price" name="min_price" min="500" step="100" placeholder="500" value="{{ filters.min_price }}" />
+      </div>
+      <div class="col-lg-2 col-md-3 col-6">
+        <label for="max_price">Max (₹/night)</label>
+        <input type="number" id="max_price" name="max_price" min="500" step="500" placeholder="20000+" value="{{ filters.max_price }}" />
+      </div>
+      <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+        <a href="{{ url_for('rooms') }}" class="btn btn-outline btn-sm">Reset</a>
+        <button type="submit" class="btn btn-emerald btn-sm">Apply Filters</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toolbar">
+    <input type="text" id="quickSearch" placeholder="Instant search by room title, hotel, city, or amenity..." style="max-width:380px;" />
+    <div style="display:flex; align-items:center; gap:10px;">
+      <label for="sortSelect" style="margin:0;">Sort:</label>
+      <select id="sortSelect" style="width:auto;">
+        <option value="default">Room Number</option>
+        <option value="price-asc">Lowest INR Price First</option>
+        <option value="price-desc">Highest INR Price First</option>
+        <option value="capacity-desc">Capacity: Largest First</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="room-grid" id="roomsGrid">
+    {% for room in rooms %}
+      <article class="card room-card"
+        data-title="{{ room.title|lower }} {{ room.hotel_name|lower }} {{ room.hotel_city|lower }} {{ room.bed_type|lower }} {{ room.amenities|join(' ')|lower }}"
+        data-price="{{ room.price_per_night }}"
+        data-capacity="{{ room.capacity }}"
+        data-number="{{ room.room_number }}">
+        <div class="room-media">
+          <img src="{{ room.image_url }}" alt="{{ room.title }}" onerror="handleImgError(this)" />
+          <span class="badge badge-{{ room.status }} room-media-tag">{{ room.status }}</span>
+          <span class="room-price-tag">{{ room.price_per_night|inr }} / night</span>
+        </div>
+        <div class="card-body">
+          <div style="font-size:0.8rem; color:var(--ink-400); font-weight:600;">
+            {{ room.hotel_name }} &bull; {{ room.hotel_city }}
+          </div>
+          <div style="font-size:0.78rem; color:var(--ink-600); font-weight:600; margin-top:2px;">
+            Room {{ room.room_number }} &bull; {{ room.room_type }} &bull; {{ room.bed_type }} &bull; Max {{ room.capacity }} &bull; {{ 'AC' if room.ac_available else 'Non-AC' }}
+          </div>
+          <h3 style="margin:4px 0 8px; font-size:1.25rem;">{{ room.title }}</h3>
+          <p style="font-size:0.9rem; color:var(--ink-600);">{{ room.description }}</p>
+
+          <div class="amenity-strip">
+            {% for amenity in room.amenities %}
+              <span class="amenity-chip">{{ amenity }}</span>
+            {% endfor %}
+          </div>
+
+          {% if filters.check_in and filters.check_out %}
+            <p style="font-size:0.82rem; font-weight:600; margin-bottom:12px; color:{% if room.date_available %}var(--success-fg){% else %}var(--danger-fg){% endif %};">
+              {{ room.availability_note }}
+            </p>
+          {% endif %}
+
+          {% if room.status == 'maintenance' %}
+            <button class="btn btn-outline" style="width:100%; opacity:0.65; cursor:not-allowed;" disabled>
+              Under Maintenance
+            </button>
+          {% else %}
+            <div class="d-flex gap-2">
+              <a href="{{ url_for('book_room', room_id=room.room_id, check_in=filters.check_in, check_out=filters.check_out, guests=filters.guests) }}"
+                 class="btn btn-emerald flex-grow-1">
+                Book Room &bull; {{ room.price_per_night|inr }}/nt
+              </a>
+              <a href="{{ url_for('hotel_detail', hotel_id=room.hotel_id) }}" class="btn btn-outline btn-sm">Hotel</a>
+            </div>
+          {% endif %}
+        </div>
+      </article>
+    {% else %}
+      <div class="card" style="grid-column:1 / -1;">
+        <div class="card-body" style="text-align:center; padding:42px;">
+          <h3>No rooms matched your filters</h3>
+          <p style="color:var(--ink-600); margin:8px 0 16px;">Try broadening your guest count, room type, or INR nightly rate range.</p>
+          <a href="{{ url_for('rooms') }}" class="btn btn-gold">Show All Rooms</a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const searchInput = document.getElementById('quickSearch');
+  const sortSelect = document.getElementById('sortSelect');
+  const grid = document.getElementById('roomsGrid');
+
+  if (searchInput && grid) {
+    searchInput.addEventListener('input', () => {
+      const term = searchInput.value.trim().toLowerCase();
+      grid.querySelectorAll('.room-card').forEach(card => {
+        const text = card.dataset.title || '';
+        card.style.display = text.includes(term) ? '' : 'none';
+      });
+    });
+  }
+
+  if (sortSelect && grid) {
+    sortSelect.addEventListener('change', () => {
+      const cards = Array.from(grid.querySelectorAll('.room-card'));
+      cards.sort((a, b) => {
+        if (sortSelect.value === 'price-asc') return Number(a.dataset.price) - Number(b.dataset.price);
+        if (sortSelect.value === 'price-desc') return Number(b.dataset.price) - Number(a.dataset.price);
+        if (sortSelect.value === 'capacity-desc') return Number(b.dataset.capacity) - Number(a.dataset.capacity);
+        return (a.dataset.number || '').localeCompare(b.dataset.number || '');
+      });
+      cards.forEach(c => grid.appendChild(c));
+    });
+  }
+</script>
+{% endblock %}
